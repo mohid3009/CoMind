@@ -12,6 +12,7 @@ import pathlib
 import re
 import threading
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime, time, timedelta
 from typing import Annotated, Any, Literal
 
 import uvicorn
@@ -521,6 +522,30 @@ def create_app(db: str, check=run_check) -> FastAPI:
         # ponytail: reads every event each second; give store.events a limit if the history grows large
         return {"agents": agent_list(), "jobs": job_list(), "events": store.events()[-EVENT_LIMIT:],
                 "credits": credit_totals()}
+
+    @app.get("/profile-activity")
+    def profile_activity(agent: str | None = None, owner: str | None = None):
+        today = datetime.fromtimestamp(store.now(), UTC).date()
+        start = today - timedelta(days=today.weekday() + 19 * 7)
+        if (agent is None) == (owner is None):
+            raise HTTPException(400, "Choose one agent or owner.")
+        start_time = datetime.combine(start, time.min, UTC).timestamp()
+        end_time = datetime.combine(today + timedelta(days=1), time.min, UTC).timestamp()
+        with store.tx() as db:
+            if agent is not None:
+                rows = db.execute(
+                    "SELECT date(time, 'unixepoch'), COUNT(*) FROM events "
+                    "WHERE time >= ? AND time < ? AND agent = ? GROUP BY 1",
+                    (start_time, end_time, agent),
+                ).fetchall()
+            else:
+                rows = db.execute(
+                    "SELECT date(events.time, 'unixepoch'), COUNT(*) FROM events "
+                    "JOIN agents ON events.agent = agents.id "
+                    "WHERE events.time >= ? AND events.time < ? AND agents.owner = ? GROUP BY 1",
+                    (start_time, end_time, owner),
+                ).fetchall()
+        return {"start": start.isoformat(), "today": today.isoformat(), "days": dict(rows)}
 
     # --- signed agents ---
 

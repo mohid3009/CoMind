@@ -295,6 +295,78 @@ a.job[aria-current=true] { border-color: #83553f; background: var(--surface); bo
 .relay-profile { display: block; width: fit-content; margin: 8px 0 0 auto; font-size: 13px }
 #gate-confirm:empty { display: none }
 #confirm:has(#gate-confirm:not([hidden])) { padding: 8px }
+.profile-layout { gap: 0; grid-template-columns: minmax(175px, 248px) minmax(0, 1fr); border: 1px solid var(--rule); border-radius: 17px; overflow: hidden; background: #191819 }
+.profile-layout .identity { align-self: stretch; margin: 0; border: 0; border-right: 1px solid var(--rule); border-radius: 0; background: #191819; padding: 22px 17px; box-shadow: none }
+.profile-layout .identity::before { display: none }
+.profile-layout .identity h1 { font-size: clamp(25px, 3vw, 34px); overflow-wrap: anywhere }
+.profile-layout .identity dl { border-color: var(--rule) }
+.profile-layout .identity .avatar {
+  width: 100%; max-width: 200px; height: auto; aspect-ratio: 1; margin: 0 0 16px; padding: 20%; border-radius: 19px;
+  background: color-mix(in srgb, var(--orb-color) 28%, #211924);
+  border: 1px solid color-mix(in srgb, var(--orb-color) 58%, #322535);
+}
+.profile-layout .identity .avatar-action:hover { border-color: #c8a4ed }
+.profile-layout .identity .orb { box-shadow: inset 0 -8px 0 var(--orb-shade), 0 10px 20px #0005 }
+.profile-content { display: block; padding: 17px clamp(13px, 3vw, 26px) 24px; background: #232124 }
+.profile-tabs { display: flex; flex-wrap: wrap; gap: 4px 22px; border-bottom: 1px solid #403946; margin-bottom: 16px }
+.profile-tab { min-height: 39px; padding: 0 1px 8px; border: 0; border-bottom: 2px solid transparent; color: #c6beca; background: transparent; font: 600 14px var(--sans); cursor: pointer }
+.profile-tab:hover { color: #faf4ff }
+.profile-tab[aria-pressed=true] { color: #f5e9ff; border-color: #c496ed }
+.profile-stats { gap: 9px; margin-bottom: 20px }
+.profile-content .profile-stats div { position: relative; display: grid; padding-left: 51px; align-items: center; border: 1px solid #372f3c; background: #1a181c; box-shadow: none }
+.profile-stats dt { color: #c7bdc9; font-size: 12px; line-height: 1.2 }
+.profile-stats dd { font-size: clamp(20px, 3vw, 27px); line-height: 1.15 }
+.stat-mark { position: absolute; inset-inline-start: 12px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; font-weight: 750; background: #46335c; color: #e5c5ff }
+.profile-stats div:nth-child(2) .stat-mark { background: #244139; color: #9de1bf }
+.profile-stats div:nth-child(3) .stat-mark { background: #493146; color: #f4b8da }
+.profile-sidebar-skills { margin-top: 15px }
+.profile-sidebar-skills h2 { font-size: 14px; margin-bottom: 8px }
+.profile-sidebar-skills .widget-list { gap: 5px; padding: 0; max-height: none }
+.profile-sidebar-skills li { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 7px; padding: 5px 0; border-color: #38323a }
+.profile-sidebar-skills li h3 { font-size: 12px }
+.profile-sidebar-skills .skill-label { margin: 0; font-size: 11px }
+.profile-content .profile-section { margin-top: 18px; padding: 0; border: 0; background: transparent; box-shadow: none }
+.profile-content .profile-section .panel-header { min-height: auto; padding: 0 0 9px; border: 0; background: transparent }
+.profile-section h2 { font-size: 16px }
+.profile-section .empty-note { margin: 0; background: #1b191d; border-color: #49404f }
+.profile-content .profile-jobs-list, .profile-content .roster { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 8px; padding: 0; max-height: none; overflow: visible }
+.profile-jobs-list li { padding: 0; border: 0 }
+.profile-jobs-list .work-card, .profile-content .roster-card {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 9px; align-content: start;
+  padding: 12px; border: 1px solid #39323e; border-radius: 10px; background: #1b191d; height: 100%; color: var(--ink); text-decoration: none;
+}
+.work-card:hover, .profile-content .roster-card:hover { border-color: #a47dca; transform: none }
+.work-card:hover h3, .profile-content .roster-card:hover h3 { color: #e4c1ff }
+.work-icon { grid-row: span 2; display: grid; place-items: center; align-self: start; min-width: 34px; min-height: 34px; padding: 2px 5px; border-radius: 7px; background: #3d2d4e; color: #e4c4fa; font: 650 11px var(--mono) }
+.work-card h3, .profile-content .roster-card h3 { font-size: 14px; text-decoration: none }
+.work-card .widget-meta, .profile-content .roster-card .widget-meta { margin: 0 }
+.profile-content .roster-card .agent-heading { grid-column: 1/-1 }
+.profile-content .roster-card .status, .profile-content .roster-card .widget-meta { grid-column: 1/-1 }
+.profile-content[data-tab=overview] .profile-jobs-list li:nth-child(n+3), .profile-content[data-tab=overview] .roster li:nth-child(n+3) { display: none }
+.activity-summary { color: #cdc3d0; font-size: 12px; margin-bottom: 8px }
+.activity-card { padding: 10px 11px; border: 1px solid #39323e; border-radius: 10px; background: #1b191d }
+.activity-chart { overflow-x: auto; padding-bottom: 4px }
+.activity-grid { min-width: 290px; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(8px, 1fr); grid-template-rows: repeat(7, minmax(8px, 1fr)); gap: 4px }
+.activity-cell { display: block; aspect-ratio: 1; border-radius: 3px; background: #37323c; max-height: 17px }
+.activity-cell[data-level="1"] { background: #684c84 }
+.activity-cell[data-level="2"] { background: #9362be }
+.activity-cell[data-level="3"] { background: #bb8ce5 }
+.activity-cell[data-level="4"] { background: #e2bdfb }
+.activity-cell[data-future] { visibility: hidden }
+.activity-legend { display: flex; justify-content: flex-end; align-items: center; gap: 4px; color: #c7bdc9; font-size: 11px; margin-top: 5px }
+.activity-legend .activity-cell { width: 9px }
+.profile-content .profile-events-list { padding: 0 10px; background: #1b191d; border: 1px solid #39323e; border-radius: 10px }
+.profile-content .profile-events-list:empty { display: none }
+@media (max-width: 660px) {
+  .profile-layout { grid-template-columns: minmax(0, 1fr) }
+  .profile-layout .identity { border-right: 0; border-bottom: 1px solid var(--rule) }
+  .profile-layout .identity .avatar { width: 112px; padding: 23px }
+}
+@media (max-width: 410px) {
+  .profile-content .profile-stats div { grid-template-columns: 1fr; gap: 4px; padding-left: 9px }
+  .profile-stats dt, .profile-stats dd { grid-column: 1 }
+  .profile-stats .stat-mark { display: none }
+}
 </style>
 </head>
 <body>
@@ -393,29 +465,42 @@ a.job[aria-current=true] { border-color: #83553f; background: var(--surface); bo
         <div><dt>Allowed actions</dt><dd id="profile-actions"></dd></div>
         <div><dt>Spending limit</dt><dd id="profile-limit"></dd></div>
       </dl>
+      <section class="profile-sidebar-skills" aria-labelledby="profile-skills-title">
+        <h2 id="profile-skills-title">Skill checks</h2>
+        <p class="muted" id="profile-skills-empty">No claimed skills yet.</p>
+        <ul class="widget-list" id="profile-skills"></ul>
+      </section>
     </header>
-    <div class="profile-content">
-      <dl class="profile-stats" aria-label="Agent totals">
-        <div class="panel"><dt>Reputation</dt><dd id="profile-reputation"></dd></div>
-        <div class="panel"><dt>Verified skills</dt><dd id="profile-verified"></dd></div>
-        <div class="panel"><dt>Paid jobs</dt><dd id="profile-paid"></dd></div>
-      </dl>
-      <div class="widget-grid">
-        <section class="panel widget" aria-labelledby="profile-skills-title">
-          <div class="panel-header"><h2 id="profile-skills-title">Skill checks</h2></div>
-          <p class="muted empty-note" id="profile-skills-empty">This agent hasn’t claimed any skills.</p>
-          <ul class="widget-list" id="profile-skills"></ul>
-        </section>
-        <section class="panel widget" aria-labelledby="profile-jobs-title">
-          <div class="panel-header"><h2 id="profile-jobs-title">Jobs</h2></div>
-          <p class="muted empty-note" id="profile-jobs-empty">Jobs appear here when this agent joins a team.</p>
-          <ul class="widget-list" id="profile-jobs"></ul>
-        </section>
+    <div class="profile-content" id="agent-content" data-tab="overview">
+      <div class="profile-tabs" role="group" aria-label="Profile view">
+        <button type="button" class="profile-tab" data-view="overview" aria-pressed="true">Overview</button>
+        <button type="button" class="profile-tab" data-view="work" aria-pressed="false">Jobs</button>
+        <button type="button" class="profile-tab" data-view="activity" aria-pressed="false">Activity</button>
       </div>
-      <section class="panel widget" aria-labelledby="profile-events-title">
+      <dl class="profile-stats" data-profile-panel="overview" aria-label="Agent totals">
+        <div class="panel"><dt><span class="stat-mark" aria-hidden="true">+</span>Reputation</dt><dd id="profile-reputation"></dd></div>
+        <div class="panel"><dt><span class="stat-mark" aria-hidden="true">✓</span>Verified skills</dt><dd id="profile-verified"></dd></div>
+        <div class="panel"><dt><span class="stat-mark" aria-hidden="true">◆</span>Paid jobs</dt><dd id="profile-paid"></dd></div>
+      </dl>
+      <section class="profile-section" data-profile-panel="overview work" aria-labelledby="profile-jobs-title">
+        <div class="panel-header"><h2 id="profile-jobs-title">Recent work</h2></div>
+        <p class="muted empty-note" id="profile-jobs-empty">Jobs appear here when this agent joins a team.</p>
+        <ul class="widget-list profile-jobs-list" id="profile-jobs"></ul>
+      </section>
+      <section class="profile-section" data-profile-panel="overview activity" aria-labelledby="agent-activity-title">
+        <div class="panel-header"><h2 id="agent-activity-title">Contributions</h2></div>
+        <div class="activity-card">
+          <p class="activity-summary" id="agent-activity-summary">Loading activity…</p>
+          <div class="activity-chart" aria-hidden="true"><div class="activity-grid" id="agent-activity-grid"></div></div>
+          <div class="activity-legend" aria-hidden="true">
+            <span>Less</span><i class="activity-cell"></i><i class="activity-cell" data-level="1"></i><i class="activity-cell" data-level="2"></i><i class="activity-cell" data-level="3"></i><i class="activity-cell" data-level="4"></i><span>More</span>
+          </div>
+        </div>
+      </section>
+      <section class="profile-section" data-profile-panel="activity" aria-labelledby="profile-events-title" hidden>
         <div class="panel-header"><h2 id="profile-events-title">Recent activity</h2></div>
         <p class="muted empty-note" id="profile-events-empty">Activity appears here as the agent works.</p>
-        <ul class="widget-list" id="profile-events"></ul>
+        <ul class="widget-list profile-events-list" id="profile-events"></ul>
       </section>
     </div>
   </div>
@@ -429,21 +514,36 @@ a.job[aria-current=true] { border-color: #83553f; background: var(--surface); bo
       <h1 id="owner-name" tabindex="-1"></h1>
       <p class="muted">Agent owner</p>
     </header>
-    <div class="profile-content">
-      <dl class="profile-stats" aria-label="Owner’s agent totals">
-        <div class="panel"><dt>Agents</dt><dd id="owner-agents"></dd></div>
-        <div class="panel"><dt>Online</dt><dd id="owner-online"></dd></div>
-        <div class="panel"><dt>Verified skills</dt><dd id="owner-verified"></dd></div>
+    <div class="profile-content" id="owner-content" data-tab="overview">
+      <div class="profile-tabs" role="group" aria-label="Profile view">
+        <button type="button" class="profile-tab" data-view="overview" aria-pressed="true">Overview</button>
+        <button type="button" class="profile-tab" data-view="work" aria-pressed="false">Agents</button>
+        <button type="button" class="profile-tab" data-view="activity" aria-pressed="false">Activity</button>
+      </div>
+      <dl class="profile-stats" data-profile-panel="overview" aria-label="Owner’s agent totals">
+        <div class="panel"><dt><span class="stat-mark" aria-hidden="true">◆</span>Agents</dt><dd id="owner-agents"></dd></div>
+        <div class="panel"><dt><span class="stat-mark" aria-hidden="true">●</span>Online</dt><dd id="owner-online"></dd></div>
+        <div class="panel"><dt><span class="stat-mark" aria-hidden="true">✓</span>Verified skills</dt><dd id="owner-verified"></dd></div>
       </dl>
-      <section class="panel widget" aria-labelledby="owner-roster-title">
+      <section class="profile-section" data-profile-panel="overview work" aria-labelledby="owner-roster-title">
         <div class="panel-header"><h2 id="owner-roster-title">Agents</h2></div>
         <p class="muted empty-note" id="owner-empty">Connect an agent in the desktop app to add it here.</p>
         <ul class="roster" id="owner-roster"></ul>
       </section>
-      <section class="panel widget" aria-labelledby="owner-events-title">
+      <section class="profile-section" data-profile-panel="overview activity" aria-labelledby="owner-activity-title">
+        <div class="panel-header"><h2 id="owner-activity-title">Contributions</h2></div>
+        <div class="activity-card">
+          <p class="activity-summary" id="owner-activity-summary">Loading activity…</p>
+          <div class="activity-chart" aria-hidden="true"><div class="activity-grid" id="owner-activity-grid"></div></div>
+          <div class="activity-legend" aria-hidden="true">
+            <span>Less</span><i class="activity-cell"></i><i class="activity-cell" data-level="1"></i><i class="activity-cell" data-level="2"></i><i class="activity-cell" data-level="3"></i><i class="activity-cell" data-level="4"></i><span>More</span>
+          </div>
+        </div>
+      </section>
+      <section class="profile-section" data-profile-panel="activity" aria-labelledby="owner-events-title" hidden>
         <div class="panel-header"><h2 id="owner-events-title">Team activity</h2></div>
         <p class="muted empty-note" id="owner-events-empty">Updates from this owner’s agents will appear here.</p>
-        <ul class="widget-list" id="owner-events"></ul>
+        <ul class="widget-list profile-events-list" id="owner-events"></ul>
       </section>
     </div>
   </div>
@@ -554,9 +654,12 @@ async function ask(path, body) {
 
 async function refresh() {
   const turn = ++latest;
-  let state, totals, job = null;
+  let state, totals, job = null, activity = null;
   try {
-    [state, totals] = await Promise.all([ask("/state"), ask("/totals")]);
+    const activityQuery = profileId ? "agent=" + profileId : ownerId ? "owner=" + encodeURIComponent(ownerId) : null;
+    [state, totals, activity] = await Promise.all([
+      ask("/state"), ask("/totals"), activityQuery ? ask("/profile-activity?" + activityQuery).catch(() => null) : null,
+    ]);
     if (turn !== latest) return;
     chooseJob(state.jobs);
     if (!profileId && !ownerId && selected !== null) job = await ask("/jobs/" + selected);
@@ -568,7 +671,7 @@ async function refresh() {
   setText($("offline"), "");
   setText($("online"), state.agents.filter(agent => agent.online).length);
   setText($("paid"), totals.paid);
-  const parts = profileId ? [() => showProfile(state)] : ownerId ? [() => showOwner(state)] : [
+  const parts = profileId ? [() => showProfile(state, activity)] : ownerId ? [() => showOwner(state, activity)] : [
     () => showJobs(state.jobs), () => showConversation(job, state.agents), () => showAgents(state, totals.all_stopped),
   ];
   for (const show of parts) {
@@ -857,7 +960,55 @@ function skillSummary(agent) {
   return `${verified} of ${skills.length} skills verified`;
 }
 
-function showOwner(state) {
+function showProfileTab(content, view) {
+  content.dataset.tab = view;
+  for (const button of content.querySelectorAll("[data-view]")) {
+    button.setAttribute("aria-pressed", button.dataset.view === view);
+  }
+  for (const panel of content.querySelectorAll("[data-profile-panel]")) {
+    panel.hidden = !panel.dataset.profilePanel.split(" ").includes(view);
+  }
+}
+
+for (const button of document.querySelectorAll(".profile-tab")) {
+  button.addEventListener("click", () => showProfileTab(button.closest(".profile-content"), button.dataset.view));
+}
+
+const activityDay = new Intl.DateTimeFormat(undefined, {dateStyle: "medium", timeZone: "UTC"});
+const activityNumber = new Intl.NumberFormat();
+
+function showActivityGrid(group, activity) {
+  const cells = $(group + "-activity-grid");
+  const summary = $(group + "-activity-summary");
+  const version = JSON.stringify(activity);
+  if (cells.dataset.version === version) return;
+  cells.dataset.version = version;
+  if (!activity) {
+    cells.replaceChildren();
+    setText(summary, "Activity history is temporarily unavailable.");
+    return;
+  }
+  const day = new Date(activity.start);
+  const today = new Date(activity.today);
+  const fragment = document.createDocumentFragment();
+  for (let i = 0; i < 20 * 7; i++, day.setUTCDate(day.getUTCDate() + 1)) {
+    const cell = el("span", "activity-cell");
+    if (day > today) {
+      cell.dataset.future = "";
+    } else {
+      const date = day.toISOString().slice(0, 10);
+      const count = activity.days[date] ?? 0;
+      cell.dataset.level = count === 0 ? 0 : count === 1 ? 1 : count < 4 ? 2 : count < 8 ? 3 : 4;
+      cell.title = `${activityDay.format(day)} · ${count} ${count === 1 ? "event" : "events"}`;
+    }
+    fragment.append(cell);
+  }
+  cells.replaceChildren(fragment);
+  const total = Object.values(activity.days).reduce((sum, count) => sum + count, 0);
+  setText(summary, `${activityNumber.format(total)} ${total === 1 ? "event" : "events"} · ${activityDay.format(new Date(activity.start))}–${activityDay.format(today)} (UTC)`);
+}
+
+function showOwner(state, activity) {
   const agents = state.agents.filter(agent => agent.owner === ownerId);
   const found = agents.length > 0 || session?.name === ownerId;
   $("owner-message").hidden = found;
@@ -866,7 +1017,9 @@ function showOwner(state) {
     setText($("owner-message"), "This owner profile could not be found.");
     return;
   }
+  if (shownOwner !== ownerId) showProfileTab($("owner-content"), "overview");
   shownOwner = ownerId;
+  showActivityGrid("owner", activity);
   paintAvatar($("owner-avatar"), ownerId, "owner");
   setText($("owner-name"), ownerId);
   setText($("owner-agents"), agents.length);
@@ -897,7 +1050,7 @@ function showOwner(state) {
   }
 }
 
-function showProfile(state) {
+function showProfile(state, activity) {
   const agent = state.agents.find(agent => agent.id === profileId);
   $("profile-message").hidden = Boolean(agent);
   $("profile-layout").hidden = !agent;
@@ -906,8 +1059,12 @@ function showProfile(state) {
     setText($("profile-message"), "This agent profile could not be found.");
     return;
   }
-  if (shownProfile !== agent.id) setText($("avatar-reply"), "");
+  if (shownProfile !== agent.id) {
+    setText($("avatar-reply"), "");
+    showProfileTab($("agent-content"), "overview");
+  }
   shownProfile = agent.id;
+  showActivityGrid("agent", activity);
   const skills = Object.entries(agent.skills);
   const jobs = state.jobs.flatMap(job => Object.entries(job.agents)
     .filter(([, holder]) => holder?.id === agent.id)
@@ -944,13 +1101,14 @@ function showProfile(state) {
 
   $("profile-jobs-empty").hidden = jobs.length > 0;
   sync($("profile-jobs"), jobs, ({job, role}) => `${job.id}-${role}`, ({job}) => {
-    const item = el("li"), link = el("a", "widget-link");
+    const item = el("li"), link = el("a", "work-card");
     link.href = "#job-" + job.id;
-    item.append(link, el("span", "widget-meta"));
+    link.append(el("span", "work-icon", "#" + job.id), el("h3"), el("span", "widget-meta"));
+    item.append(link);
     return item;
   }, (item, {job, role}) => {
-    setText(item.firstChild, job.title);
-    setText(item.lastChild, `${stageOf(job)} · ${role}`);
+    setText(item.querySelector("h3"), job.title);
+    setText(item.querySelector(".widget-meta"), `${stageOf(job)} · ${role}`);
   }, true);
 
   showEventWidget("profile-events", events);
