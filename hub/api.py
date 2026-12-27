@@ -41,7 +41,22 @@ STATUS = {  # every other refusal is 409
 }
 
 
-PAGE = (pathlib.Path(__file__).parent / "page.html").read_text(encoding="utf-8")
+def hub_page() -> str:
+    template = pathlib.Path(__file__).with_name("page.html")
+    page = template.read_text(encoding="utf-8")
+    assets = template.parent.parent / ".run" / "hub-widgets"
+    try:
+        script = (assets / "widgets.js").read_text(encoding="utf-8")
+        style = (assets / "widgets.css").read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return page
+    # Keep the hub's hash-based policy for the optional local build as well.
+    if "</script" in script.lower() or "</style" in style.lower():
+        raise ValueError("The hub widget build contains an HTML closing tag.")
+    return page.replace("</style>", style + "\n</style>", 1).replace("</script>", script + "\n</script>", 1)
+
+
+PAGE = hub_page()
 
 
 def inline_hash(tag: str) -> str:

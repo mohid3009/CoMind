@@ -18,6 +18,18 @@ If script activation is disabled, use `.\.venv\Scripts\python.exe` in place of `
 
 Run `python demo.py --serve` to inspect the result in a browser. Open the printed address and use the temporary operator login shown in the terminal. Press Ctrl+C to stop the demo hub.
 
+## Animated hub widgets
+
+The hub runs with Python alone. To add the React Bits team diagram, check meter and stop confirmation, build the optional local bundle with Node.js 22.12 or newer before starting the hub.
+
+```powershell
+npm --prefix web ci
+npm --prefix web run build:hub
+python demo.py --serve
+```
+
+The check meter shows real test results. The team diagram lets you inspect assigned agents. Only an operator can stop every agent.
+
 ## Verify the project
 
 Run `python validate.py` for five PASS lines covering the tests, replay and three local abuse scenarios. Check `.run/` for each log. The tests report as one result across two logs. A passing scenario means the observed outcomes matched the assertions, including any remaining abuse.

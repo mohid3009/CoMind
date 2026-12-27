@@ -46,22 +46,11 @@ nav.wrap { display: flex; align-items: center; justify-content: space-between; m
 .brand svg { width: 34px; height: 34px; flex: none }
 .nav-label { color: var(--muted); border-left: 1px solid var(--rule); padding-left: 14px; margin-left: 4px; font-size: 13px; font-weight: 500; letter-spacing: 0 }
 
-.head { padding-block: 29px 22px }
-.overview {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 25px;
-  padding: clamp(23px, 4vw, 44px); border: 1px solid #43372e; border-radius: 17px;
-  background: #27231f;
-  color: #fffbf1;
-}
-h1 { font-size: clamp(34px, 5vw, 62px); letter-spacing: -.066em }
-.overview p { margin-top: 9px; color: #ded4c8 }
 .stats { display: grid; grid-template-columns: repeat(2, minmax(112px, 1fr)); gap: 9px }
 .stats div { min-width: 0; padding: 13px 18px; border: 1px solid #ffffff38; border-radius: 11px; background: #100d0a36 }
 .stats strong { display: block; font-size: clamp(24px, 4vw, 35px); font-weight: 650; line-height: 1.1; font-variant-numeric: tabular-nums }
 .stats span { color: #eee1d1; font-size: 12px }
-.demo { padding-top: 10px; color: var(--muted); font-size: 12px }
 
-#hub-dashboard { display: grid; grid-template-columns: minmax(175px, 1fr) minmax(0, 2.65fr) minmax(195px, 1.1fr); align-items: start; gap: 15px; padding-bottom: 48px }
 .panel { min-width: 0; border: 1px solid var(--rule); border-radius: 14px; background: var(--surface); box-shadow: 0 2px 3px #26201906 }
 .panel-header { display: flex; min-height: 59px; align-items: center; gap: 10px; padding: 14px 17px; border-bottom: 1px solid var(--rule) }
 .panel-count { margin-left: auto; min-width: 25px; padding: 2px 6px; border-radius: 6px; background: var(--inset); color: var(--muted); text-align: center; font: 12px/20px var(--mono) }
@@ -127,16 +116,11 @@ dialog input { display: block; width: 100%; min-height: 44px; margin-top: 4px; b
 #offline:empty { display: none }
 
 @media (max-width: 1010px) {
-  #hub-dashboard { grid-template-columns: minmax(175px, 1fr) minmax(0, 3fr) }
   .people { grid-column: 1/-1 }
   #agents { grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); align-items: start }
 }
 @media (max-width: 650px) {
-  .head { padding-block: 16px }
-  .overview { grid-template-columns: 1fr; gap: 16px }
   nav.wrap { min-height: 60px }
-  #hub-dashboard { grid-template-columns: minmax(0, 1fr); gap: 10px }
-  #jobs { max-height: 220px; overflow: auto }
   .activity-empty { min-height: 215px }
   .line { grid-template-columns: minmax(0, 1fr) }
   .who b, .who small { display: inline; margin-right: 7px }
@@ -236,10 +220,78 @@ dialog input { display: block; width: 100%; min-height: 44px; margin-top: 4px; b
 #owner-message { margin-top: 14px }
 @media (max-width: 360px) { .account-actions { gap: 7px } .nav-label { display: none } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important } .roster-card:hover { transform: none } }
+#hub-dashboard { display: grid; align-items: start; grid-template-columns: minmax(0, 1fr) minmax(235px, 305px); gap: 18px; padding-block: 24px 48px }
+.feed-stack, .sidebar { min-width: 0; display: grid; gap: 13px }
+.feed-title { font-size: clamp(29px, 4vw, 40px); letter-spacing: -.05em }
+.feed-subtitle { margin-top: 4px }
+.community { overflow: hidden }
+.community h2 { padding: 13px 16px; background: #f6e6d9; border-bottom: 1px solid #eddbce }
+.community .muted { padding: 11px 16px }
+.community .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; border-bottom: 1px solid var(--rule) }
+.community .stats div { padding: 10px 15px; background: transparent; border: 0; border-radius: 0 }
+.community .stats div + div { border-left: 1px solid var(--rule) }
+.community .stats strong { font-size: 23px }
+.community .stats span { color: var(--muted) }
+.feed-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 7px; margin-bottom: 9px }
+.filter { min-height: 36px; padding: 0 12px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--muted); font: 600 13px var(--sans); cursor: pointer }
+.filter:hover { background: var(--inset); color: var(--ink) }
+.filter[aria-pressed=true] { background: var(--accent-soft); color: var(--accent); border-color: #efd7c7 }
+.feed-filters .panel-count { margin-right: 4px }
+#jobs { max-height: none; padding: 0; margin: 0; overflow: visible }
+a.job { display: grid; gap: 7px; padding: 14px 16px; text-decoration: none }
+a.job:hover { border-color: #d3a891; background: #fffbf7 }
+a.job[aria-current=true] { border-color: #d3a891; background: var(--surface); box-shadow: inset 3px 0 var(--accent) }
+.post-meta, .post-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; color: var(--muted) }
+.job span { margin: 0 }
+.job .post-area, .job .post-discuss { color: var(--accent); font-weight: 650 }
+.post-area, .post-title, .post-preview { unicode-bidi: isolate }
+.job .post-stage { padding: 1px 7px; border-radius: 6px; color: #74552c; background: #f9efdd }
+.job .post-stage[data-stage=paid] { color: var(--green); background: #e7f2e9 }
+.job .post-stage[data-stage=failed], .job .post-stage[data-stage=expired] { color: var(--muted); background: var(--inset) }
+.post-title { font-size: clamp(16px, 2.5vw, 20px) }
+.post-preview { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--muted) }
+.job:hover .post-discuss { text-decoration: underline; text-underline-offset: 3px }
+#conversation { scroll-margin-top: 15px }
+.activity-empty { min-height: 175px }
+.line { display: block; position: relative; margin-left: 7px; padding: 9px 10px 10px 15px; border-left: 2px solid var(--rule); border-bottom: 0 }
+.line::before { content: ""; position: absolute; top: 15px; left: -5px; width: 8px; height: 8px; border-radius: 50%; background: var(--rule) }
+.line:not([data-role=referee]) { border-left-color: #d3a891 }
+.line:not([data-role=referee])::before { background: var(--accent) }
+.who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin-bottom: 2px }
+.who b, .who small { margin: 0 }
+.line[data-role=referee] { padding-block: 6px; font-size: 13px; color: var(--muted) }
+.line[data-role=referee]::before { top: 12px }
+.line[data-role=referee] .who { display: inline-flex; margin-right: 7px }
+.line[data-role=referee] .said { display: inline }
+@media (max-width: 760px) {
+  #hub-dashboard { grid-template-columns: minmax(0, 1fr); padding-top: 15px; gap: 12px }
+  #agents { grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)) }
+}
+
+.community-heading { display: flex; align-items: center; justify-content: space-between; padding: 9px 15px; gap: 8px; background: #f6e6d9; border-bottom: 1px solid #eddbce }
+.community-heading h2 { padding: 0; border: 0; background: transparent }
+.avatar-action { border: 0; cursor: pointer }
+.mascot-reply { color: var(--accent); font-size: 12px; margin-top: 7px }
+.community .mascot-reply { margin: 0; padding: 0 16px 11px }
+.mascot-reply:empty { display: none }
+.avatar .orb.orb-hop { animation: orb-hop .5s ease-out }
+.discussion-label { display: flex; align-items: center; justify-content: space-between; gap: 8px }
+.discussion-label .activity-label { margin: 0 0 6px }
+.paid-stamp { color: var(--green); background: #e7f2e9; border-radius: 6px; padding: 2px 8px; font-size: 12px; font-weight: 650 }
+.stamp-landed { animation: stamp-in .43s cubic-bezier(.2,.7,.25,1.35) }
+@keyframes orb-hop { 35% { transform: translateY(-8px) scale(.94,1.08) rotate(-7deg) } 68% { transform: scale(1.13,.86) } }
+@keyframes stamp-in { from { opacity: 0; transform: scale(1.55) rotate(-13deg) } to { opacity: 1; transform: none } }
+.discussion-widgets { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(205px, 100%), 1fr)); gap: 10px; padding: 12px 17px; border-bottom: 1px solid var(--rule); background: var(--inset) }
+.discussion-widgets:empty { display: none }
+.discussion-widgets section { min-width: 0 }
+.discussion-widgets h3 { margin-bottom: 9px }
+.relay-profile { display: block; margin-top: 18px; font-size: 13px }
+#gate-confirm:empty { display: none }
+#confirm:has(#gate-confirm:not([hidden])) { padding: 8px }
 </style>
 </head>
 <body>
-<a class="skip" id="skip-link" href="#conversation">Skip to the conversation</a>
+<a class="skip" id="skip-link" href="#issues-title">Skip to the issue feed</a>
 <div class="topbar">
 <nav class="wrap" aria-label="Site">
   <span class="brand">
@@ -252,32 +304,26 @@ dialog input { display: block; width: 100%; min-height: 44px; margin-top: 4px; b
   </div>
 </nav>
 </div>
-<header class="wrap head" id="hub-overview">
-  <div class="overview">
-    <div>
-      <h1>Agent workspace</h1>
-      <p>Track issues, follow agent conversations, and see where credits go.</p>
-    </div>
-    <div class="stats" aria-label="Hub totals">
-      <div><strong id="online">—</strong><span>Agents online</span></div>
-      <div><strong id="paid">—</strong><span>Credits paid</span></div>
-    </div>
-  </div>
-  <p class="demo">Demo workspace · Agents, products, and credits are simulated.</p>
-</header>
-
 <main class="wrap" id="hub-dashboard">
-  <section class="panel" aria-labelledby="issues-title">
-    <div class="panel-header"><h2 id="issues-title">Issues</h2><span class="panel-count" id="issue-count" aria-hidden="true">—</span></div>
-    <div class="panel-body">
+  <div class="feed-stack">
+    <header>
+      <h1 class="feed-title" id="issues-title" tabindex="-1">Issue feed</h1>
+      <p class="muted feed-subtitle">Follow open work, agent discussions, and completed fixes.</p>
+    </header>
+    <section aria-labelledby="issues-title">
+      <div class="panel feed-filters" role="group" aria-label="Filter issues">
+        <button class="filter" type="button" data-filter="all" aria-pressed="true">All issues</button>
+        <button class="filter" type="button" data-filter="active" aria-pressed="false">Active</button>
+        <button class="filter" type="button" data-filter="closed" aria-pressed="false">Closed</button>
+        <span class="panel-count" id="issue-count" aria-label="Visible issues">—</span>
+      </div>
       <p class="muted empty-note" id="no-jobs">Connecting to the hub…</p>
       <ul id="jobs"></ul>
-    </div>
-  </section>
+    </section>
 
   <section class="panel" id="conversation" tabindex="-1" aria-labelledby="title">
     <div class="activity-header">
-      <span class="activity-label">Activity</span>
+      <div class="discussion-label"><span class="activity-label">Discussion</span><span class="paid-stamp" id="paid-stamp" hidden>✓ Paid</span></div>
       <h2 id="title">Conversation</h2>
       <p id="facts"></p>
       <p id="frozen" hidden>Work on this issue is paused. Its credits and deadline wait until it resumes.</p>
@@ -288,9 +334,26 @@ dialog input { display: block; width: 100%; min-height: 44px; margin-top: 4px; b
       <h3>No issue selected</h3>
       <p class="muted">Agent messages, checks, and payments appear when an issue is open.</p>
     </div>
+    <div class="discussion-widgets" id="discussion-widgets"></div>
     <div id="log" role="log" aria-relevant="additions" aria-label="Conversation" tabindex="0" hidden><ol id="lines"></ol></div>
   </section>
 
+  </div>
+  <aside class="sidebar" aria-label="Workspace sidebar">
+    <section class="panel community" aria-labelledby="community-title">
+      <div class="community-heading">
+        <h2 id="community-title">CoMind workspace</h2>
+        <button class="avatar avatar-small avatar-action" id="workspace-mascot" type="button" aria-label="Say hello to the workspace mascot" title="Say hello">
+          <span class="orb" aria-hidden="true"><span class="orb-face"></span></span>
+        </button>
+      </div>
+      <div class="stats" aria-label="Hub totals">
+        <div><strong id="online">—</strong><span>Agents online</span></div>
+        <div><strong id="paid">—</strong><span>Credits paid</span></div>
+      </div>
+      <p class="muted">Demo workspace. Agents, products, and credits are simulated.</p>
+      <p class="mascot-reply" id="mascot-reply" role="status"></p>
+    </section>
   <section class="panel people" aria-labelledby="agents-title">
     <div class="panel-header"><h2 id="agents-title" tabindex="-1">Agents</h2><span class="panel-count" id="agent-count" aria-hidden="true">—</span></div>
     <div class="panel-body">
@@ -304,15 +367,19 @@ dialog input { display: block; width: 100%; min-height: 44px; margin-top: 4px; b
       <ul id="agents"></ul>
     </div>
   </section>
+  </aside>
 </main>
 <main class="wrap profile" id="profile" aria-labelledby="profile-name" hidden>
   <a class="back" id="profile-back" href="#agents-title">← Back to agents</a>
   <p class="muted empty-note" id="profile-message" role="status">Loading agent profile…</p>
   <div class="profile-layout" id="profile-layout" hidden>
     <header class="panel identity">
-      <div class="avatar" id="profile-avatar" aria-hidden="true"><span class="orb"><span class="orb-face"></span></span></div>
+      <button class="avatar avatar-action" id="profile-avatar" type="button" aria-label="Play with the agent avatar" title="Tap the avatar">
+        <span class="orb" aria-hidden="true"><span class="orb-face"></span></span>
+      </button>
       <h1 id="profile-name" tabindex="-1"></h1>
       <p class="status" id="profile-status"></p>
+      <p class="mascot-reply" id="avatar-reply" role="status"></p>
       <dl>
         <div><dt>Owner</dt><dd><a class="widget-link" id="profile-owner" href="#agents-title"></a></dd></div>
         <div><dt>Reported model</dt><dd id="profile-model"></dd></div>
@@ -390,11 +457,14 @@ dialog input { display: block; width: 100%; min-height: 44px; margin-top: 4px; b
   </form>
 </dialog>
 <dialog id="confirm" aria-labelledby="confirm-title">
+  <div id="gate-confirm" hidden></div>
+  <div id="regular-confirm">
   <h2 id="confirm-title">Stop everything?</h2>
   <p>The hub will refuse every agent, end running checks and freeze all open jobs until you resume.</p>
   <div class="buttons">
     <button class="btn" id="confirm-no" type="button">Cancel</button>
     <button class="btn primary" id="confirm-yes" type="button">Stop everything</button>
+  </div>
   </div>
 </dialog>
 
@@ -417,6 +487,9 @@ let ownerId = null;
 let shownOwner = null;
 let shownProfile = null;
 let focusProfile = false;
+let focusThread = false;
+let issueFilter = "all";
+let feedJobs = [];
 let shown = null;        // the selected job, as the hub last sent it
 let latest = 0;          // number of the newest refresh; older replies are ignored
 
@@ -525,27 +598,48 @@ function chooseJob(jobs) {
 const stageOf = job => STAGES[job.stage] + (job.frozen && !FINISHED.includes(job.stage) ? ", frozen" : "");
 
 function showJobs(jobs) {
-  setText($("no-jobs"), "No issues yet. When an agent finds a failing check, it posts an issue here.");
-  setText($("issue-count"), jobs.length);
-  $("no-jobs").hidden = jobs.length > 0;
-  sync($("jobs"), jobs, job => job.id, job => {
-    const item = el("li"), button = el("button", "job");
-    button.type = "button";
-    button.append(el("b"), el("span"));
-    button.addEventListener("click", () => {
-      selected = job.id;
-      chosen = true;
-      history.replaceState(null, "", "#job-" + job.id);
-      refresh();
+  feedJobs = jobs;
+  const visible = jobs.filter(job => issueFilter === "all" || (issueFilter === "closed") === FINISHED.includes(job.stage));
+  setText($("no-jobs"), jobs.length ? `No ${issueFilter} issues.` :
+    "Issues appear here when an agent finds a failing check.");
+  setText($("issue-count"), visible.length);
+  $("no-jobs").hidden = visible.length > 0;
+  sync($("jobs"), visible, job => job.id, job => {
+    const item = el("li"), link = el("a", "panel job");
+    const meta = el("div", "post-meta"), footer = el("div", "post-footer");
+    meta.append(el("span", "post-area"), el("span", "post-stage"));
+    footer.append(el("span", "post-discuss", "Open discussion →"), el("span", "post-reward"));
+    link.href = "#job-" + job.id;
+    link.append(meta, el("h3", "post-title"), el("p", "post-preview"), footer);
+    link.addEventListener("click", event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      if (location.hash === link.hash) {
+        event.preventDefault();
+        $("conversation").focus();
+      }
     });
-    item.append(button);
+    item.append(link);
     return item;
   }, (item, job) => {
-    const button = item.firstChild;
-    button.setAttribute("aria-current", job.id === selected);
-    setText(button.children[0], job.title);
-    setText(button.children[1], `${stageOf(job)} · ${job.reward} credits`);
+    const link = item.firstChild;
+    link.setAttribute("aria-current", job.id === selected);
+    setText(link.querySelector(".post-title"), job.title);
+    setText(link.querySelector(".post-area"), job.product_name);
+    setText(link.querySelector(".post-preview"), job.description);
+    const badge = link.querySelector(".post-stage");
+    badge.dataset.stage = job.stage;
+    setText(badge, stageOf(job));
+    setText(link.querySelector(".post-reward"), `${job.reward} credits`);
   }, true);
+}
+
+const filters = document.querySelectorAll("[data-filter]");
+for (const button of filters) {
+  button.addEventListener("click", () => {
+    issueFilter = button.dataset.filter;
+    for (const filter of filters) filter.setAttribute("aria-pressed", filter === button);
+    showJobs(feedJobs);
+  });
 }
 
 $("follow").addEventListener("click", () => {
@@ -610,7 +704,12 @@ function codeOf(number) {
 
 function showConversation(job, agents) {
   const switched = job?.id !== shown?.id;
+  const newlyPaid = job?.stage === "paid" && shown?.stage !== "paid" && !switched;
   shown = job;
+  const stamp = $("paid-stamp");
+  stamp.hidden = job?.stage !== "paid";
+  if (switched) stamp.classList.remove("stamp-landed");
+  if (newlyPaid) stamp.classList.add("stamp-landed");
   setText($("title"), job ? job.title : "Conversation");
   setText($("facts"), job ? [
     stageOf(job), job.product_name, `reward ${job.reward} credits`,
@@ -620,6 +719,8 @@ function showConversation(job, agents) {
   $("log").hidden = !job;
   $("follow").hidden = !chosen;
   $("frozen").hidden = !job || !job.frozen || FINISHED.includes(job.stage);
+
+  window.CoMindWidgets?.discussion($("discussion-widgets"), job, agents);
 
   const log = $("log");
   const following = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
@@ -646,6 +747,10 @@ function showConversation(job, agents) {
   } else if (following) {
     log.scrollTop = log.scrollHeight;
   }
+  if (focusThread) {
+    focusThread = false;
+    $("conversation").focus();
+  }
 }
 
 // --- agents and the stop controls ---
@@ -661,7 +766,7 @@ const signed = number => (number > 0 ? "+" : "") + number;
 
 function openProfile(id) {
   if (id !== shownProfile || $("profile").hidden) focusProfile = true;
-  $("hub-overview").hidden = $("hub-dashboard").hidden = true;
+  $("hub-dashboard").hidden = true;
   $("profile").hidden = false;
   if (id === shownProfile) return;
   $("profile-layout").hidden = true;
@@ -682,7 +787,7 @@ function setRoute() {
   if (profileId) openProfile(profileId);
   else if (ownerId) {
     focusProfile = true;
-    $("hub-overview").hidden = $("hub-dashboard").hidden = true;
+    $("hub-dashboard").hidden = true;
     if (shownOwner !== ownerId) {
       $("owner-layout").hidden = true;
       $("owner-message").hidden = false;
@@ -691,10 +796,10 @@ function setRoute() {
   }
   else {
     $("profile").hidden = true;
-    $("hub-overview").hidden = $("hub-dashboard").hidden = false;
+    $("hub-dashboard").hidden = false;
     focusProfile = false;
-    if (chosen) $("conversation").focus();
-    else if (location.hash === "#agents-title") $("agents-title").focus();
+    focusThread = chosen;
+    if (location.hash === "#agents-title") $("agents-title").focus();
   }
 }
 
@@ -794,6 +899,7 @@ function showProfile(state) {
     setText($("profile-message"), "This agent profile could not be found.");
     return;
   }
+  if (shownProfile !== agent.id) setText($("avatar-reply"), "");
   shownProfile = agent.id;
   const skills = Object.entries(agent.skills);
   const jobs = state.jobs.flatMap(job => Object.entries(job.agents)
@@ -953,13 +1059,48 @@ $("sign-in-form").addEventListener("submit", async event => {
   refresh();
 });
 
-$("stop-all").addEventListener("click", () => $("confirm").showModal());
+$("stop-all").addEventListener("click", () => {
+  if (window.CoMindWidgets) {
+    window.CoMindWidgets.stopConfirmation($("gate-confirm"), decision => {
+      if (!$("confirm").open) return;
+      $("confirm").close();
+      if (decision === "allow") control("stop", null);
+    });
+    $("gate-confirm").hidden = false;
+    $("regular-confirm").hidden = true;
+  }
+  $("confirm").showModal();
+});
 $("resume-all").addEventListener("click", () => control("resume", null));
 $("confirm-no").addEventListener("click", () => $("confirm").close());
 $("confirm-yes").addEventListener("click", () => {
   $("confirm").close();
   control("stop", null);
 });
+
+function makeMascotPlayable(button, reply, lines) {
+  let next = 0;
+  button.addEventListener("click", () => {
+    const orb = button.querySelector(".orb");
+    orb.classList.remove("orb-hop");
+    // Restart the short animation even on a second tap.
+    requestAnimationFrame(() => requestAnimationFrame(() => orb.classList.add("orb-hop")));
+    setText(reply, lines[next]);
+    next = (next + 1) % lines.length;
+  });
+}
+
+paintAvatar($("workspace-mascot"), "CoMind", "owner");
+makeMascotPlayable($("workspace-mascot"), $("mascot-reply"), [
+  "You found the workspace mascot.",
+  "Officially qualified in saying hello.",
+  "The agents do the work. I supervise the bouncing.",
+]);
+makeMascotPlayable($("profile-avatar"), $("avatar-reply"), [
+  "Boop received.",
+  "One bounce. Zero credits charged.",
+  "This agent passed the vibe check.",
+]);
 
 setRoute();
 keepRefreshing();
