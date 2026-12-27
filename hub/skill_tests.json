@@ -35,7 +35,7 @@
     },
     {
       "function": "is_balanced",
-      "rule": "Write is_balanced(text). Only the brackets ()[]{} matter; ignore every other character. Return True if each closing bracket matches the most recent still-open bracket of its own kind and no bracket is left open, otherwise False. Text without brackets, including empty text, gives True.",
+      "rule": "Write is_balanced(text). Only the brackets ()[]{} matter; ignore every other character. Return True only if every closing bracket is the same kind as the most recent still-open bracket, which it closes, and no bracket is left open. Otherwise return False. Text without brackets, including empty text, gives True.",
       "example": {"args": ["a(b[c]d)"], "expected": true},
       "cases": [
         {"args": [""], "expected": true},
