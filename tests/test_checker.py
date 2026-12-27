@@ -1,6 +1,7 @@
 """These tests need Docker running and the python:3.12-slim image pulled."""
 import json
 import subprocess
+import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -175,3 +176,54 @@ def test_container_that_never_starts_is_dockers_fault(monkeypatch):
     monkeypatch.setattr(checker, "RUNNER", "raise SystemExit(125)")
     with pytest.raises(CheckerUnavailable, match="could not run"):
         check(FIXED)
+
+
+def test_slow_start_does_not_count_against_the_submission(monkeypatch):
+    monkeypatch.setattr(checker, "SECONDS", 3)
+    monkeypatch.setattr(checker, "RUNNER", "import time; time.sleep(5)\n" + checker.RUNNER)
+    assert check(FIXED).ok
+
+
+def test_start_up_limit_is_dockers_fault(monkeypatch):
+    monkeypatch.setattr(checker, "START_SECONDS", 3)
+    monkeypatch.setattr(checker, "RUNNER", "import time; time.sleep(60)")
+    with pytest.raises(CheckerUnavailable, match="too long to start"):
+        check(FIXED)
+    assert leftovers() == []
+
+
+def test_container_stops_by_itself_if_the_hub_dies():
+    child = subprocess.Popen(
+        [sys.executable, "-c",
+         "from hub import checker\n"
+         "print(checker.PREFIX, flush=True)\n"
+         f"checker.run_check(1, {{'pricing.py': {HOSTILE['loop']!r}}}, {ENTRY!r}, {CASES[:1]!r})"],
+        cwd=SHOP.parent, stdout=subprocess.PIPE, text=True)
+    name = None
+
+    def containers(*flags):
+        done = subprocess.run(["docker", "ps", "-q", *flags, "--filter", f"name={name}"],
+                              capture_output=True, text=True, check=True)
+        return done.stdout.split()
+
+    try:
+        name = f"hub-check-{child.stdout.readline().strip()}-"
+        assert name != "hub-check--"
+        limit = time.monotonic() + 20
+        while not containers():
+            assert time.monotonic() < limit, "the check never started"
+            time.sleep(0.2)
+        time.sleep(2)  # let the submission start looping
+        child.kill()
+        child.wait()
+        assert containers(), "container ended with its parent, so this test proves nothing"
+        limit = time.monotonic() + 30
+        while containers("-a"):
+            assert time.monotonic() < limit, "container still there 30 s after the hub died"
+            time.sleep(1)
+    finally:
+        child.kill()
+        child.wait()
+        child.stdout.close()
+        for container in containers("-a") if name else []:
+            subprocess.run(["docker", "rm", "-f", container], capture_output=True)

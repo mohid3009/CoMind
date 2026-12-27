@@ -1,10 +1,13 @@
 """Runs inside the container: import the submission, call it once per case, print the outputs."""
+import faulthandler
 import importlib
 import json
 import os
 import pathlib
 import sys
 
+# Ends the container if the hub dies or code loops by accident. Hostile code can cancel it.
+faulthandler.dump_traceback_later(20, exit=True)
 job = json.load(sys.stdin)
 reply = os.fdopen(os.dup(1), "w")
 os.dup2(2, 1)  # anything the submission prints goes to stderr, away from the reply

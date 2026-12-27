@@ -12,7 +12,8 @@ from pathlib import Path
 
 DOCKER = "docker"
 IMAGE = "python:3.12-slim"
-SECONDS = 10
+START_SECONDS = 30  # for Docker to get the runner going
+SECONDS = 10  # for the submission, counted from then
 OUTPUT_LIMIT = 64 * 1024
 RUNNER = (Path(__file__).parent / "runner.py").read_text(encoding="utf-8")
 PREFIX = secrets.token_hex(4)  # other hubs on this computer also have a job 1
@@ -86,10 +87,11 @@ def _run_container(name: str, payload: bytes, stop: threading.Event):
                for args in ((proc.stdout, out), (proc.stderr, err))]
     for thread in (*readers, threading.Thread(target=_send, args=(proc.stdin, payload), daemon=True)):
         thread.start()
-    deadline = time.monotonic() + SECONDS
+    started, deadline = False, time.monotonic() + START_SECONDS
     try:
         while proc.poll() is None and time.monotonic() < deadline and not stop.wait(0.05):
-            pass
+            if not started and out.startswith(b"started"):
+                started, deadline = True, time.monotonic() + SECONDS
         timed_out = proc.poll() is None and not stop.is_set()
     finally:
         # Client first: while a flood sits unread in its pipe, "docker rm -f" hangs.
@@ -100,6 +102,8 @@ def _run_container(name: str, payload: bytes, stop: threading.Event):
         if not out.startswith(b"started"):
             time.sleep(1)  # Docker may still be creating the container; let it appear
         _remove(name)
+    if timed_out and not started:
+        raise CheckerUnavailable("Docker took too long to start the checking container.")
     return bytes(out), flooded.is_set(), timed_out
 
 
