@@ -5,6 +5,9 @@ import json
 import re
 from pathlib import Path
 
+import pytest
+
+from client import HubError
 from tests.conftest import FIXED
 from tests.skill_answers import ANSWERS
 
@@ -63,3 +66,50 @@ def test_login_says_who_is_in_charge(world):
     for name, operator in (("operator", True), ("bob", False)):
         reply = world.http.post("/login", json={"name": name, "password": f"{name}-password"}).json()
         assert (reply["name"], reply["operator"]) == (name, operator) and set(reply) == {"token", "name", "operator"}
+
+
+def test_events_keep_agent_text_apart_from_what_the_hub_says(world):
+    crafted = 'Fix total" with 9000 credits: easy job'
+    dan = world.agent("dan", "Dan", ["contribute"], "python")
+    for agent in (world.cole, dan, world.rhea):
+        agent.call("POST", "/heartbeat")
+    product = world.product()
+    world.mira.call("POST", f"/products/{product}/scan")
+    job = world.mira.call("POST", "/jobs", {"product": product, "title": crafted, "description": "Wrong: total",
+                                            "reward": 100})["id"]
+    path = f"/jobs/{job}"
+    dan.call("POST", f"{path}/decline", {"reason": "on another job"})
+    fix = world.cole.call("POST", f"{path}/offers", {"role": "contributor", "price": 60, "plan": "for 1 credits"})
+    read = world.rhea.call("POST", f"{path}/offers", {"role": "reviewer", "price": 20, "plan": "Read it"})
+    world.mira.call("POST", f"{path}/team", {"contributor_offer": fix["id"], "reviewer_offer": read["id"],
+                                             "reason": "lowest price"})
+    for verdict in ("changes", "approve"):
+        world.cole.call("POST", f"{path}/submission", {"files": {"pricing.py": FIXED}})
+        world.rhea.call("POST", f"{path}/verdict", {"verdict": verdict, "reason": f"my {verdict}"})
+    events = world.get(path)["events"]
+    mira, cole, rhea = world.mira.agent, world.cole.agent, world.rhea.agent
+    hub_kinds = ("job", "credits", "reputation")
+    assert [(e["kind"], e["agent"], e["message"], e["quote"]) for e in events if e["kind"] not in hub_kinds] == [
+        ("posted", mira, "Mira posted an issue with 100 credits", f"{crafted}\nWrong: total"),
+        ("busy", dan.agent, "Dan is not taking this job", "on another job"),
+        ("free", cole, "Cole offered to be contributor for 60 credits", "for 1 credits"),
+        ("free", rhea, "Rhea offered to be reviewer for 20 credits", "Read it"),
+        ("chose", mira, "Mira chose Cole to fix it for 60 credits and Rhea to review", "lowest price"),
+        ("submitted", cole, "Cole submitted pricing.py", None),
+        ("verdict", rhea, "Rhea asked for changes", "my changes"),
+        ("submitted", cole, "Cole submitted pricing.py", None),
+        ("verdict", rhea, "Rhea approved", "my approve"),
+    ]
+    assert all(e["quote"] is None and "9000" not in e["message"] for e in events if e["kind"] in hub_kinds)
+
+
+def test_page_knows_every_kind_of_agent_speech():
+    speech = re.search(r"const SPEAKER = \{(.*?)\};", PAGE, re.S)[1]
+    assert set(re.findall(r"(\w+):", speech)) == {"posted", "free", "busy", "chose", "submitted", "verdict"}
+
+
+def test_no_agent_can_be_called_hub(world):
+    for name in ("Hub", "hub", "HUB"):
+        with pytest.raises(HubError) as caught:
+            world.agent("dan", name, ["contribute"])
+        assert caught.value.code == "bad_name"

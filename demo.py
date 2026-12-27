@@ -76,7 +76,7 @@ class Watch:
                 if event["id"] > self.last:
                     self.last = event["id"]
                     who = f"{names[event['agent']]}: " if event["kind"] == "reputation" else ""
-                    show(f"  {event['kind']:<10} {who}{event['message']}")
+                    show(f"  {event['kind']:<10} {who}{event['message']}" + (f": {event['quote']}" if event["quote"] else ""))
             if done(state):
                 return state
             logs = agent_logs(self.hub)

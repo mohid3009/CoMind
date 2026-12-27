@@ -74,7 +74,7 @@ class Skills:
                 raise Refused("bad_answers", f"Send {len(TESTS[skill])} answers, in the order of the questions"
                                              + (', each "correct" or "wrong"' if skill == "review" else ""))
             # Review answers start no containers. Refused before marking, so the start and the try are kept.
-            if skill == "python" and sum(other == "python" for _, other in self.finishing) >= MARKED_AT_ONCE:
+            if skill == "python" and sum(other == "python" for _, other in list(self.finishing)) >= MARKED_AT_ONCE:
                 raise Refused("tests_busy", "Other skill tests are being marked. Try again in a moment.")
             self.finishing.add(key)
         try:

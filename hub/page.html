@@ -17,12 +17,13 @@
 [hidden]{display:none!important}
 body{background:var(--paper) radial-gradient(var(--dot) 1px,transparent 1.5px) 0 0/24px 24px;color:var(--ink);font:16px/1.55 var(--sans);overflow-wrap:anywhere}
 :focus-visible{outline:2px solid var(--dusk);outline-offset:3px}
-.night :focus-visible,.night:focus-visible{outline-color:var(--lilac)}
+.night :focus-visible{outline-color:var(--lilac)}
 .skip{position:absolute;left:-999px}
 .skip:focus{left:16px;top:16px;z-index:9;background:var(--raised);padding:8px 16px}
-h1,h2{font-family:var(--serif);font-weight:400;letter-spacing:-.02em;line-height:1.08}
-h1{font-size:clamp(38px,4.6vw,62px)}
-h2{font-size:30px}
+h1,h2{font-weight:800;letter-spacing:-.04em;line-height:1.15}
+h1{font-size:clamp(30px,3.8vw,48px)}
+h1 em{font:italic 400 1.25em/1.05 var(--serif);letter-spacing:-.01em}
+h2{font-size:25px}
 h3{font-size:16px;font-weight:700}
 ul,ol{list-style:none}
 .wrap{max-width:1360px;margin:0 auto;padding:0 24px}
@@ -55,6 +56,7 @@ main h2{margin-bottom:14px}
 .night{color-scheme:dark;background:var(--night);color:var(--night-ink);border-radius:32px;padding:28px}
 #title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;margin-bottom:10px;unicode-bidi:isolate}
 #facts{font:13px/1.7 var(--mono);color:var(--night-muted)}
+#follow{margin-top:12px}
 #frozen{margin-top:14px;border:1px solid var(--sky);border-radius:16px;padding:10px 16px;font-size:14px;color:var(--sky)}
 #log{margin-top:18px;border-top:1px solid var(--night-rule);max-height:max(420px,calc(100vh - 410px));overflow-y:auto}
 .line{display:grid;grid-template-columns:124px minmax(0,1fr);gap:2px 16px;padding:11px 12px 11px 4px;border-bottom:1px solid var(--night-rule)}
@@ -64,8 +66,8 @@ main h2{margin-bottom:14px}
 .line[data-role=maintainer] .who b{color:var(--sky)}
 .line[data-role=contributor] .who b{color:var(--lilac)}
 .line[data-role=reviewer] .who b{color:var(--leaf)}
-.line[data-role=hub] .said:not(:has(.tag)){color:var(--night-muted)}
-.line[data-role=hub] .tag{color:var(--night-muted)}
+.line[data-role=referee] .said:not(:has(.tag)){color:var(--night-muted)}
+.line[data-role=referee] .tag{color:var(--night-muted)}
 .tag{display:inline-block;border:1px solid currentColor;border-radius:99px;padding:0 9px;margin-right:8px;font:11px/18px var(--mono)}
 .quote{display:block;width:fit-content;max-width:100%;margin-top:8px;background:var(--night-raised);border:1px solid var(--night-rule);border-radius:4px 16px 16px 16px;padding:10px 14px;white-space:pre-wrap;unicode-bidi:isolate;color:var(--night-ink)}
 details summary{cursor:pointer;padding:8px 0;font-size:14px;width:fit-content;text-decoration:underline;text-underline-offset:3px}
@@ -144,7 +146,8 @@ dialog input{display:block;width:100%;min-height:44px;margin-top:4px;border:1px 
   <section class="night" id="conversation" tabindex="-1" aria-labelledby="title">
     <h2 id="title">The conversation</h2>
     <p id="facts">Each issue plays out here, from the first tag to the last payment.</p>
-    <p id="frozen" hidden>Frozen: an agent on this job was stopped. Its credits and time limit wait until it is resumed.</p>
+    <p id="frozen" hidden>Frozen: work on this job was stopped. Its credits and time limit wait until it resumes.</p>
+    <button class="btn" id="follow" type="button" hidden>Follow live</button>
     <div id="log" role="log" aria-relevant="additions" aria-label="Conversation" tabindex="0"><ol id="lines"></ol></div>
   </section>
 
@@ -269,9 +272,15 @@ async function refresh() {
   setText($("offline"), "");
   setText($("online"), state.agents.filter(agent => agent.online).length);
   setText($("paid"), totals.paid);
-  showJobs(state.jobs);
-  showConversation(job, state.agents);
-  showAgents(state, totals.all_stopped);
+  const parts = [() => showJobs(state.jobs), () => showConversation(job, state.agents),
+    () => showAgents(state, totals.all_stopped)];
+  for (const show of parts) {
+    try {
+      show();
+    } catch (error) {
+      console.error(error);  // one broken part must not freeze the others, least of all the stop buttons
+    }
+  }
 }
 
 async function keepRefreshing() {
@@ -321,39 +330,48 @@ function showJobs(jobs) {
   }, true);
 }
 
+$("follow").addEventListener("click", () => {
+  selected = null;
+  chosen = false;
+  history.replaceState(null, "", location.pathname);
+  $("conversation").focus({preventScroll: true});  // this button is about to hide
+  refresh();
+});
+
 // --- the conversation ---
 
-// What an agent can say in a job, and the reason it gave. The hub says everything else.
-const SAID = /^(posted ".*?" with \d+ credits|is not taking this job|offered to be \w+ for \d+ credits|chose .*? to review|approved|asked for changes|rejected): (.*)$|^submitted .*$/s;
+// Who speaks in each kind of event. An agent is free or busy before it has a role, so its tag says which.
+// The hub speaks in every other kind. Nothing here depends on the wording of a message.
+const SPEAKER = {
+  posted: "maintainer", free: "tagged", busy: "tagged", chose: "maintainer", submitted: "contributor", verdict: "reviewer",
+};
+const TAGS = {free: "Free", busy: "Busy", credits: "Credits", reputation: "Reputation"};
 
 function readEvent(event, job, agents) {
   const agent = agents.find(one => one.id === event.agent);
-  if (event.kind === "credits") {
-    const [, amount, from, to, why] = event.message.match(/^(\d+) credits from (\S+) to (\S+): (.*)$/s);
-    const team = Object.values(job.agents).filter(Boolean).map(one => one.id);
-    const account = name => {
-      if (name === "destroyed") return "nobody (destroyed)";
-      if (name.startsWith("locked:")) return "this job's held credits";
-      const owner = name.replace("owner:", "");
-      const theirs = agents.find(one => one.owner === owner && team.includes(one.id));
-      return theirs ? `${owner} (${theirs.name}'s owner)` : owner;
-    };
-    return {tag: "Credits", text: `${amount} from ${account(from)} to ${account(to)}: ${why}`};
-  }
-  if (event.kind === "reputation") return {tag: "Reputation", text: `${agent.name}: ${event.message.replace("reputation ", "")}`};
-  const words = agent && event.message.startsWith(agent.name + " ") ? event.message.slice(agent.name.length + 1) : "";
-  const said = words.match(SAID);
-  if (!said) return {text: event.message.replace(/^Hub /, "")};
-  const line = {agent, text: said[1] ?? words, quote: said[2], code: words.startsWith("submitted ")};
-  if (line.text.startsWith("offered")) line.tag = "Free";
-  if (line.text.startsWith("is not taking")) line.tag = "Busy";
-  return line;
+  let role = agent && SPEAKER[event.kind];
+  if (role === "tagged") role = roleOf(agent, job);
+  const name = role ? agent.name : "Hub";
+  let text = String(event.message ?? "");
+  if (text.startsWith(name + " ")) text = text.slice(name.length + 1);  // the name is already beside it
+  if (event.kind === "credits") text = nameAccounts(text, job, agents);
+  if (event.kind === "reputation" && agent) text = `${agent.name}'s ${text}`;
+  return {name, role: role || "referee", text, tag: TAGS[event.kind], quote: event.quote, code: event.kind === "submitted"};
 }
 
 function roleOf(agent, job) {
-  if (!agent) return "hub";
   return ["maintainer", "contributor", "reviewer"].find(role => job.agents[role]?.id === agent.id)
     ?? job.tags.find(tag => tag.agent === agent.id)?.role ?? "agent";
+}
+
+// Put people's names where the hub writes account names such as owner:bob or locked:3.
+function nameAccounts(text, job, agents) {
+  const team = Object.values(job.agents).filter(Boolean).map(one => one.id);
+  return text.replace(/owner:([\w-]+)|locked:\d+/g, (account, owner) => {
+    if (!owner) return "this job's held credits";
+    const theirs = agents.find(one => one.owner === owner && team.includes(one.id));
+    return theirs ? `${owner} (${theirs.name}'s owner)` : owner;
+  });
 }
 
 function codeOf(number) {
@@ -380,6 +398,7 @@ function showConversation(job, agents) {
     stageOf(job), job.product_name, `reward ${job.reward} credits`,
     job.check && `check ${job.check.passed} of ${job.check.total} passed`,
   ].filter(Boolean).join(" · ") : "Each issue plays out here, from the first tag to the last payment.");
+  $("follow").hidden = !chosen;
   $("frozen").hidden = !job || !job.frozen || FINISHED.includes(job.stage);
 
   const log = $("log");
@@ -389,11 +408,9 @@ function showConversation(job, agents) {
   sync($("lines"), job ? job.events : [], event => event.id + "@" + event.time, event => {
     const line = readEvent(event, job, agents);
     const item = el("li", switched ? "line" : "line fresh"), who = el("div", "who"), said = el("div", "said");
-    const role = roleOf(line.agent, job);
-    item.dataset.role = role;
+    item.dataset.role = line.role;
     const clock = new Date(event.time * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit", hourCycle: "h23"});
-    who.append(el("b", "", line.agent ? line.agent.name : "Hub"),
-      el("small", "", `${role === "hub" ? "referee" : role} ${clock}`));
+    who.append(el("b", "", line.name), el("small", "", `${line.role} ${clock}`));
     if (line.tag) said.append(el("span", "tag", line.tag));
     said.append(el("span", "", line.text));
     if (line.quote) said.append(el("span", "quote", line.quote));
@@ -482,7 +499,7 @@ async function control(action, agent) {  // agent null means everyone
   setText($("notice"), action === "stop" ? "Stopping..." : "Resuming...");
   try {
     await ask("/" + action, {agent});
-    setText($("notice"), "");
+    setText($("notice"), action === "stop" ? "Stopped." : "Resumed.");
   } catch (error) {
     if (error.code === "login_required") signOut();
     setText($("notice"), error.message);
@@ -492,6 +509,8 @@ async function control(action, agent) {  // agent null means everyone
 
 // --- signing in ---
 
+let attempt = 0;  // goes up when the form closes, so a late reply to a cancelled sign-in is ignored
+
 function signOut() {
   session = null;
   setText($("account"), "Sign in");
@@ -500,18 +519,24 @@ function signOut() {
 $("account").addEventListener("click", () => {
   if (!session) return $("sign-in").showModal();
   signOut();
+  setText($("notice"), "");
   refresh();
 });
 $("sign-in-cancel").addEventListener("click", () => $("sign-in").close());
 $("sign-in").addEventListener("close", () => {
+  attempt++;
   $("sign-in-form").reset();
   setText($("sign-in-error"), "");
 });
 $("sign-in-form").addEventListener("submit", async event => {
   event.preventDefault();
+  const mine = attempt;
   try {
-    session = await ask("/login", {name: $("name").value, password: $("password").value});
+    const reply = await ask("/login", {name: $("name").value, password: $("password").value});
+    if (mine !== attempt) return;
+    session = reply;
   } catch (error) {
+    if (mine !== attempt) return;
     $("password").value = "";
     return setText($("sign-in-error"), error.message);
   }

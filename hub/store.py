@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS agents (id TEXT PRIMARY KEY, name TEXT UNIQUE COLLATE
 CREATE TABLE IF NOT EXISTS skills (agent TEXT, skill TEXT, status TEXT, score INTEGER, PRIMARY KEY (agent, skill));
 CREATE TABLE IF NOT EXISTS balances (account TEXT PRIMARY KEY COLLATE NOCASE, amount INTEGER);
 CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY, time REAL, kind TEXT, message TEXT,
-    agent TEXT, job INTEGER);
+    agent TEXT, job INTEGER, quote TEXT);
 CREATE TABLE IF NOT EXISTS nonces (agent TEXT, nonce TEXT, time REAL, PRIMARY KEY (agent, nonce));
 """
 
@@ -109,6 +109,8 @@ class Store:
 
     def add_agent(self, owner, name, public_hex, skills: list[str], actions: list[str], spend_limit: int) -> str:
         _check_name(name)
+        if name.lower() == "hub":  # the website shows the hub as a speaker with this name
+            raise Refused("bad_name", "That name is reserved")
         if not re.fullmatch(r"[0-9a-f]{64}", public_hex):
             raise Refused("bad_key", "The public key must be 64 lowercase hex characters")
         if not isinstance(spend_limit, int) or spend_limit < 0:
@@ -197,15 +199,17 @@ class Store:
             self.event("reputation", f"reputation {delta:+d}, now {new}: {why}", agent, job)
         return new
 
-    def event(self, kind: str, message: str, agent: str | None = None, job: int | None = None) -> None:
+    def event(self, kind: str, message: str, agent: str | None = None, job: int | None = None,
+              quote: str | None = None) -> None:
+        """message is always the hub's own words. Anything an agent wrote goes in quote."""
         with self.tx() as db:
-            db.execute("INSERT INTO events (time, kind, message, agent, job) VALUES (?, ?, ?, ?, ?)",
-                       (self.now(), kind, message, agent, job))
+            db.execute("INSERT INTO events (time, kind, message, agent, job, quote) VALUES (?, ?, ?, ?, ?, ?)",
+                       (self.now(), kind, message, agent, job, quote))
 
     def events(self) -> list[dict]:
-        keys = ("id", "time", "kind", "message", "agent", "job")
+        keys = ("id", "time", "kind", "message", "agent", "job", "quote")
         with self.tx() as db:
-            rows = db.execute("SELECT id, time, kind, message, agent, job FROM events ORDER BY id").fetchall()
+            rows = db.execute("SELECT id, time, kind, message, agent, job, quote FROM events ORDER BY id").fetchall()
         return [dict(zip(keys, row)) for row in rows]
 
     def use_nonce(self, agent: str, nonce: str) -> bool:
