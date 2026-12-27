@@ -1,15 +1,23 @@
 import json
+import os
+import shutil
+import subprocess
+import sys
 import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
 import anthropic
 import httpx
 import httpx2
 import pytest
 
-from agents import brain, providers
+import demo
+from agents import brain, maintainer, providers
 from agents.maintainer import pick, score
 from agents.worker import Settings, Worker
 from client import HubError
+from launcher import ROOT, LocalHub
 from tests.conftest import FIXED, PRODUCT, world  # noqa: F401  (world is a fixture)
 
 KEY = "sk-test-SECRET-123"
@@ -122,7 +130,7 @@ def test_stale_recording_stops(tmp_path, monkeypatch):
     monkeypatch.setenv("AGENT_MODE", "record")
     brain.ask("plan", "system", "prompt", brain.Plan)
     assert set(json.loads((tmp_path / "cole_plan.json").read_text())) == {
-        "step", "model", "captured_at", "prompt_sha256", "output"}
+        "step", "provider", "model", "captured_at", "prompt_sha256", "output"}
     monkeypatch.setenv("AGENT_MODE", "recorded")
     assert brain.ask("plan", "system", "prompt", brain.Plan).plan == "do it"
     with pytest.raises(RuntimeError, match="recording is out of date"):
@@ -245,3 +253,399 @@ def test_maintainer_gives_up_only_on_a_scan_that_never_finishes(code, attempts):
     run_passes([worker], 6)
     assert len(scans) == attempts
     assert any("PROBLEM" in line for line in said) == (code == "scan_incomplete")
+
+
+class TagHub:
+    """A hub that only remembers what it was sent."""
+
+    def __init__(self, files=("a.py",)):
+        self.sent, self.files = [], files
+
+    def call(self, method, path, body=None):
+        if method == "POST":
+            self.sent.append((path, body))
+            return {"tags": []}
+        return {"files": {name: "" for name in self.files}, "tags": [], "jobs": [], "skills": {}}
+
+
+def test_pausing_while_the_plan_is_written_declines():
+    hub = TagHub()
+    worker = Worker(hub, None, SETTINGS, lambda message: None)
+    worker.role = type("Role", (), {"offer": staticmethod(lambda w, tag: (w.pause(), (60, "plan"))[1])})
+    worker.reply(TAG)
+    [(path, body)] = hub.sent
+    assert path == "/jobs/1/decline" and "paused" in body["reason"]
+
+
+def test_contributor_declines_a_product_with_two_files():
+    hub = TagHub(files=("a.py", "b.py"))
+    Worker(hub, None, SETTINGS, lambda message: None).reply(TAG)
+    assert "one file" in hub.sent[0][1]["reason"]
+
+
+def test_an_unexpected_error_is_a_problem_not_a_silent_loop():
+    said = []
+    worker = Worker(TagHub(), None, SETTINGS, said.append)
+    worker.role = type("Role", (), {"work": staticmethod(lambda w, me: {}["output"])})
+    run_passes([worker], 3)
+    assert "KeyError" in worker.problem
+    assert [line for line in said if line.startswith("PROBLEM")] == [f"PROBLEM: {worker.problem}"]
+
+
+def test_messages_stay_on_one_line():
+    said = []
+    Worker(TagHub(), None, SETTINGS, said.append).say("Submitted a fix: done\r\nPROBLEM: fake")
+    assert said == ["Submitted a fix: done PROBLEM: fake"]
+
+
+@pytest.mark.parametrize("temporary, calls", [(True, 4), (False, 1)])
+def test_only_a_passing_trouble_is_retried(temporary, calls):
+    asked = []
+
+    class Down:
+        def ask(self, *args):
+            asked.append(args)
+            raise providers.ProviderError("The AI service is busy", temporary=temporary)
+
+    worker = Worker(TagHub(), Down(), SETTINGS, lambda message: None)
+    worker.retry_pause = 0
+    with pytest.raises(providers.ProviderError):
+        worker.ask("plan", "prompt", brain.Plan)
+    assert len(asked) == calls
+
+
+def test_carry_on_after_the_key_is_fixed():
+    worker = Worker(TagHub(), None, SETTINGS, lambda message: None)
+    worker.problem = "The API key was refused"
+    worker.carry_on("a new brain")
+    assert worker.problem is None and worker.brain == "a new brain"
+
+
+def test_no_skill_test_is_handed_in_after_stop():
+    class Hub(TagHub):
+        def call(self, method, path, body=None):
+            super().call(method, path, body)
+            return {"skills": {"review": {"status": "claimed"}}, "questions": []}
+
+    class Stops:
+        def ask(self, step, system, prompt, schema):
+            worker.stop()
+            return schema(answers=[])
+
+    hub = Hub()
+    worker = Worker(hub, Stops(), SETTINGS, lambda message: None)
+    worker._get_ready()
+    assert not [path for path, _ in hub.sent if path.endswith("/finish")]
+
+
+def test_maintainer_skips_stopped_agents_and_picks_a_pair_with_different_owners():
+    def offer(id, agent, role, price):
+        return {"id": id, "agent": agent, "name": agent, "role": role, "price": price, "reputation": 0}
+
+    offers = [offer(1, "stopped", "contributor", 10), offer(2, "same", "contributor", 20),
+              offer(3, "other", "contributor", 70), offer(4, "rhea", "reviewer", 20)]
+    owners = {"stopped": "a", "same": "carol", "other": "bob", "rhea": "carol"}
+    sent = []
+
+    class Hub:
+        def call(self, method, path, body=None):
+            if path == "/agents":
+                return [{"id": id, "owner": owner, "stopped": id == "stopped", "suspended": False}
+                        for id, owner in owners.items()]
+            if method == "GET":
+                return {"reward": 100, "offers": offers, "tags": []}
+            sent.append(body)
+
+    maintainer._choose(Worker(Hub(), None, SETTINGS, lambda message: None), 1)
+    assert sent[0]["contributor_offer"] == 3 and sent[0]["reviewer_offer"] == 4
+
+
+def test_maintainer_waits_longer_for_live_models(monkeypatch):
+    monkeypatch.delenv("AGENT_MODE", raising=False)
+    assert maintainer.patience() == 15
+    for mode in ("live", "record"):
+        monkeypatch.setenv("AGENT_MODE", mode)
+        assert maintainer.patience() == 240
+
+
+@pytest.mark.parametrize("key, url", [("key\u201d", "http://localhost:1/v1"), ("key", "http://localhost:port/v1"),
+                                      ("key", "http://[localhost/v1"), ("key", "https://exa mple.com:99999")])
+def test_a_bad_key_or_address_is_a_provider_error(key, url):
+    with pytest.raises(providers.ProviderError, match="not valid"):
+        providers.connect("openai_format", key, url)
+
+
+def test_claude_ignores_the_base_url_in_the_environment(monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_BASE_URL", "http://example.invalid")
+    assert providers.connect("claude", KEY).client.base_url.host == "api.anthropic.com"
+
+
+def test_a_local_service_needs_no_key():
+    assert "authorization" not in providers.connect("openai_format", "", "http://localhost:11434/v1").http.headers
+    with pytest.raises(providers.ProviderError, match="key"):
+        providers.connect("openai_format", "", "https://example.com/v1")
+
+
+class LocalService(BaseHTTPRequestHandler):
+    """A fake Ollama. With refuses_schema it answers 400 to response_format."""
+    refuses_schema = False
+    requests: list = []
+
+    def do_POST(self):
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        self.requests.append(body)
+        status = 400 if self.refuses_schema and "response_format" in body else 200
+        reply = json.dumps({"model": "real-model:latest",
+                            "choices": [{"message": {"content": '{"plan": "do it"}'}}]}).encode()
+        self.send_response(status)
+        self.send_header("Content-Length", str(len(reply)))
+        self.end_headers()
+        self.wfile.write(reply)
+
+    def log_message(self, *args):
+        pass
+
+
+@pytest.fixture
+def service():
+    LocalService.requests, LocalService.refuses_schema = [], False
+    server = ThreadingHTTPServer(("127.0.0.1", 0), LocalService)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{server.server_port}/v1"
+    server.shutdown()
+    server.server_close()
+
+
+@pytest.mark.parametrize("refuses, sent", [(False, [True]), (True, [True, False])])
+def test_openai_format_asks_for_the_schema(service, refuses, sent):
+    LocalService.refuses_schema = refuses
+    provider = providers.connect("openai_format", "", service)
+    assert provider.ask("asked-model", "s", "p", brain.Plan).plan == "do it"
+    assert ["response_format" in body for body in LocalService.requests] == sent
+    assert all(body["temperature"] == 0 for body in LocalService.requests)
+    assert provider.model_used == "real-model:latest"
+
+
+def test_a_local_recording_is_never_called_claude(service, tmp_path, monkeypatch):
+    for name, value in {"AGENT_PROVIDER": "openai_format", "AGENT_BASE_URL": service, "AGENT_NAME": "Cole",
+                        "AGENT_MODE": "record", "AGENT_MODEL": "asked-model",
+                        "AGENT_RECORDINGS": str(tmp_path)}.items():
+        monkeypatch.setenv(name, value)
+    brain.ask("plan", "system", "prompt", brain.Plan)
+    saved = json.loads((tmp_path / "cole_plan.json").read_text())
+    assert saved["model"] == "real-model:latest" and saved["provider"] == "openai_format"
+    monkeypatch.setattr(brain, "RECORDINGS", tmp_path)
+    (tmp_path / "cole_plan.json").write_text(json.dumps(
+        {**saved, "provider": "ollama", "model": "qwen3-coder-16k:latest"}))
+    assert demo.label("recorded").startswith("RECORDED replies from qwen3-coder-16k (local, Ollama)")
+    assert "claude" not in demo.label("recorded").lower()
+    assert demo.recorded_model() == "qwen3-coder-16k:latest"
+
+
+def test_provider_names():
+    assert providers.provider_name("claude", None) == "claude"
+    assert providers.provider_name("openai_format", "http://localhost:11434/v1") == "ollama"
+    assert providers.provider_name("openai_format", "https://example.com/v1") == "openai_format"
+
+
+FULL_SET = {"mira_issue", "cole_skill_python", "cleo_skill_python", "rhea_skill_review", "cole_plan", "cleo_plan",
+            "cole_fix", "rhea_review"}
+
+
+def paid_job(**changes):
+    return {"stage": "paid", "verdicts": [{"verdict": "approve"}],
+            "agents": {"contributor": {"name": "Cole"}, "reviewer": {"name": "Rhea"}},
+            "tags": [{"name": name, "reply": "free"} for name in ("Cole", "Cleo", "Rhea")], **changes}
+
+
+@pytest.fixture
+def recorded(tmp_path, monkeypatch):
+    """A good set already in place."""
+    good = tmp_path / "recordings"
+    good.mkdir()
+    (good / "old.json").write_text("{}")
+    monkeypatch.setattr(brain, "RECORDINGS", good)
+    monkeypatch.delenv("AGENT_RECORDINGS", raising=False)
+    return good
+
+
+def record(job, names=FULL_SET):
+    def run():
+        for name in names:
+            (brain.folder() / f"{name}.json").write_text("{}")
+        return job
+
+    return demo.recording(run)
+
+
+def test_a_complete_set_replaces_the_old_one(recorded):
+    record(paid_job())
+    assert {path.stem for path in recorded.iterdir()} == FULL_SET
+    assert [path.name for path in recorded.parent.iterdir()] == ["recordings"]
+    assert "AGENT_RECORDINGS" not in os.environ
+
+
+@pytest.mark.parametrize("job, names, why", [
+    (paid_job(stage="failed"), FULL_SET, "not paid"),
+    (paid_job(tags=[{"name": "Cole", "reply": "free"}, {"name": "Cleo", "reply": None}]), FULL_SET,
+     "Cleo did not reply"),
+    (paid_job(), FULL_SET - {"cleo_plan"}, "cleo_plan"),
+    (paid_job(verdicts=[{"verdict": "changes"}, {"verdict": "approve"}]), FULL_SET, "cole_revision"),
+])
+def test_an_unreplayable_set_is_not_saved(recorded, capsys, job, names, why):
+    record(job, names)
+    assert [path.name for path in recorded.iterdir()] == ["old.json"]
+    assert why in capsys.readouterr().out
+
+
+def test_a_failed_swap_keeps_both_sets(recorded, monkeypatch):
+    real = Path.rename
+
+    def locked(self, target):
+        if self == recorded:
+            raise PermissionError("in use")
+        return real(self, target)
+
+    monkeypatch.setattr(Path, "rename", locked)
+    with pytest.raises(demo.Failed) as caught:
+        record(paid_job())
+    kept = recorded.with_name("recordings.new")
+    assert str(kept) in str(caught.value)
+    assert {path.stem for path in kept.iterdir()} == FULL_SET
+    assert [path.name for path in recorded.iterdir()] == ["old.json"]
+
+
+def test_the_hub_gets_no_keys(monkeypatch):
+    seen, real = [], subprocess.Popen
+
+    def spy(args, **kwargs):
+        seen.append(kwargs.get("env"))
+        return real(args, **kwargs)
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", KEY)
+    monkeypatch.setenv("AGENT_API_KEY", KEY)
+    monkeypatch.setattr(subprocess, "Popen", spy)
+    with LocalHub():
+        pass
+    env = seen[0]
+    assert env is not None and "ANTHROPIC_API_KEY" not in env and not [k for k in env if k.startswith("AGENT_")]
+
+
+PARENT = """
+import time
+from launcher import LocalHub
+with LocalHub() as hub:
+    hub.agent("contributor", "Cole", hub.owner("bob", 100), price=60, quiet=1)
+    while not any(agent["online"] for agent in hub._request("GET", "/agents")):
+        time.sleep(0.2)
+    print(hub.folder, flush=True)
+    time.sleep(120)
+"""
+
+
+def test_agents_do_not_outlive_a_killed_parent():
+    parent = subprocess.Popen([sys.executable, "-c", PARENT], cwd=ROOT, stdout=subprocess.PIPE, text=True)
+    folder = None
+    try:
+        folder = parent.stdout.readline().strip()
+        parent.kill()
+        # The agent and the hub share this pipe, so it closes only when they have gone too.
+        parent.communicate(timeout=30)
+    finally:
+        parent.kill()
+        if folder:
+            shutil.rmtree(folder, ignore_errors=True)
+
+
+def test_a_busy_marker_gets_the_same_answers_again():
+    handed_in, asked = [], []
+
+    class Hub:
+        def call(self, method, path, body=None):
+            if path.endswith("/finish"):
+                handed_in.append(body)
+                if len(handed_in) < 3:
+                    raise HubError("tests_busy", "Other tests are being marked")
+                return {"score": 5, "status": "proven"}
+            return {"skills": {"review": {"status": "claimed"}}, "questions": []}
+
+    class Brain:
+        def ask(self, step, system, prompt, schema):
+            asked.append(step)
+            return schema(answers=["wrong"])
+
+    worker = Worker(Hub(), Brain(), SETTINGS, lambda message: None)
+    worker.retry_pause = 0
+    worker._get_ready()
+    assert asked == ["skill_review"] and handed_in == [{"answers": ["wrong"]}] * 3
+
+
+@pytest.mark.parametrize("skill, count", [("python", 2), ("review", 3)])
+def test_skill_prompt_states_the_number_of_answers(skill, count):
+    prompt = brain.skill_prompt(skill, [{"rule": "r"}] * count)
+    assert f"exactly {count} answers" in prompt and "in the order of the questions" in prompt
+
+
+@pytest.mark.parametrize("refusals, problem", [(1, False), (2, True)])
+def test_refused_answers_are_asked_for_once_more(refusals, problem):
+    handed_in, asked, said = [], [], []
+
+    class Hub:
+        def call(self, method, path, body=None):
+            if path.endswith("/finish"):
+                handed_in.append(body["answers"])
+                if len(handed_in) <= refusals:
+                    raise HubError("bad_answers", "Send 5 answers")
+                return {"score": 5, "status": "proven"}
+            return {"skills": {"review": {"status": "claimed"}}, "questions": []}
+
+    class Brain:
+        def ask(self, step, system, prompt, schema):
+            asked.append(step)
+            return schema(answers=["wrong"] * len(asked))
+
+    worker = Worker(Hub(), Brain(), SETTINGS, said.append)
+    worker._get_ready()
+    assert len(asked) == 2 and handed_in == [["wrong"], ["wrong", "wrong"]]
+    assert (worker.problem is not None) == problem
+    assert any(line.startswith("PROBLEM") and "Send 5 answers" in line for line in said) == problem
+
+
+def test_the_same_failure_is_shown_again_after_carry_on():
+    said = []
+    worker = Worker(TagHub(), None, SETTINGS, said.append)
+    worker.say("PROBLEM: no credit")
+    worker.carry_on()
+    worker.say("PROBLEM: no credit")
+    assert said == ["PROBLEM: no credit"] * 2
+
+
+def test_carry_on_with_another_model_reports_it_and_retakes_tests():
+    class Brain:
+        model = "new-model"
+
+        def ask(self, step, system, prompt, schema):
+            return schema(answers=["wrong"])
+
+    class Hub(TagHub):
+        def call(self, method, path, body=None):
+            self.sent.append((path, body))
+            return {"skills": {"review": {"status": "claimed"}}, "questions": [], "score": 5, "status": "proven"}
+
+    hub = Hub()
+    worker = Worker(hub, Brain(), SETTINGS, lambda message: None)
+    worker.carry_on(Brain())
+    worker._get_ready()
+    worker._get_ready()  # the fake still says "claimed", but one try per model is enough
+    worker.settings = SETTINGS
+    hub.sent.clear()
+    worker.carry_on(Brain())
+    worker._get_ready()
+    assert ("/model", {"model": "new-model"}) in hub.sent
+    assert "/skills/review/finish" in [path for path, _ in hub.sent]
+
+
+def test_a_local_address_is_not_sent_through_a_proxy(service, monkeypatch):
+    monkeypatch.setenv("HTTP_PROXY", "http://127.0.0.1:9")
+    monkeypatch.delenv("NO_PROXY", raising=False)
+    assert providers.connect("openai_format", "", service).ask("m", "s", "p", brain.Plan).plan == "do it"

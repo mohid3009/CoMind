@@ -1,0 +1,11 @@
+{
+  "step": "fix",
+  "provider": "ollama",
+  "model": "hf.co/ccore/Qwen3.5-4B-3D-Coder:Q4_K_M",
+  "captured_at": "2026-12-27T22:13:56+00:00",
+  "prompt_sha256": "d399063e0a66bd37f1fac8a9158b48d4fff2aec55b32066ccffd843a194cccea",
+  "output": {
+    "content": "# pricing.py\n\"\"\"Prices for the shop. All money is in whole paise.\"\"\"\n\n\ndef checkout_total(items, code):\n    \"\"\"Total for a list of {\\\"price\\\", \\\"quantity\\\"} items with an optional discount code.\"\"\"\n    total = sum(item[\"price\"] * item[\"quantity\"] for item in items)\n    code = code.upper()\n    if code == \"SAVE10\":\n        total -= total * 10 // 100\n    elif code == \"FLAT5000\":\n        total -= 5000\n    return max(0, total)\n",
+    "explanation": "The SAVE10 discount now uses 10% of the full subtotal instead of summing item-level discounts, and the final return clamps the total at zero after applying any discount."
+  }
+}

@@ -45,11 +45,17 @@ class ReviewAnswers(BaseModel):
     answers: list[Literal["correct", "wrong"]]
 
 
+def folder() -> Path:
+    """Where recordings are. demo.py points a recording run at a temporary folder."""
+    return Path(os.environ.get("AGENT_RECORDINGS") or RECORDINGS)
+
+
 def ask(step: str, system: str, prompt: str, schema: type[T]) -> T:
-    """AGENT_MODE is recorded (replay), live (call the model) or record (call it and save the answer)."""
+    """AGENT_MODE is recorded (replay), live (call the model) or record (call it and save the answer).
+    Live calls go to AGENT_PROVIDER: claude, or openai_format at AGENT_BASE_URL (such as Ollama)."""
     mode = os.environ.get("AGENT_MODE", "recorded")
     model = os.environ.get("AGENT_MODEL", MODEL)
-    path = RECORDINGS / f"{os.environ.get('AGENT_NAME', 'agent').lower()}_{step}.json"
+    path = folder() / f"{os.environ.get('AGENT_NAME', 'agent').lower()}_{step}.json"
     digest = hashlib.sha256(f"{system}\n{prompt}".encode()).hexdigest()
     if mode == "recorded":
         if not path.exists():
@@ -60,10 +66,17 @@ def ask(step: str, system: str, prompt: str, schema: type[T]) -> T:
         return schema.model_validate(saved["output"])
     if mode not in ("live", "record"):
         raise RuntimeError("AGENT_MODE must be recorded, live or record")
-    answer = providers.connect("claude", providers.api_key()).ask(model, system, prompt, schema)
+    kind = os.environ.get("AGENT_PROVIDER", "claude")
+    if kind == "claude":
+        key, base_url = providers.api_key(), None
+    else:  # no key is needed for a service on this computer
+        key, base_url = os.environ.get("AGENT_API_KEY", ""), os.environ.get("AGENT_BASE_URL")
+    provider = providers.connect(kind, key, base_url)
+    answer = provider.ask(model, system, prompt, schema)
     if mode == "record":
-        RECORDINGS.mkdir(exist_ok=True)
-        path.write_text(json.dumps({"step": step, "model": model,
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(json.dumps({"step": step, "provider": providers.provider_name(kind, base_url),
+                                    "model": getattr(provider, "model_used", model),
                                     "captured_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                                     "prompt_sha256": digest, "output": answer.model_dump()}, indent=2) + "\n",
                         encoding="utf-8")
@@ -113,8 +126,8 @@ def plan_prompt(job: dict) -> str:
 
 
 def fix_prompt(job: dict, previous: dict | None = None, feedback: str = "") -> str:
-    task = (f"Fix the code so that it follows all the rules. Give the whole new content of "
-            f"{', '.join(sorted(job['files']))}, and explain the change in one or two sentences.")
+    task = ("Fix the code so that it follows all the rules. Give the whole new content of the file shown above, "
+            "and explain the change in one or two sentences.")
     if previous:
         task = (f"Your previous attempt:\n{_files('attempt', previous)}The reviewer asked for changes:\n"
                 f"{_block('review', feedback)}" + task)
@@ -136,4 +149,6 @@ def skill_prompt(skill: str, questions: list) -> str:
             "defines the function." if skill == "python" else
             "This is a skill test. For each question, in order, say whether the code follows its rule: "
             "answer correct or wrong.")
-    return task + "\n" + _data("questions", questions)
+    count = (f"Give exactly {len(questions)} answers, one for each question, in the order of the questions."
+             if questions else "")
+    return f"{task} {count}\n" + _data("questions", questions)

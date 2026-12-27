@@ -142,6 +142,10 @@ class Jobs:
     def _event(self, job: int | None, message: str, agent: str | None = None) -> None:
         self.store.event("job", message, agent, job)
 
+    def _said(self, kind: str, job: int, agent: str, message: str, quote: str | None = None) -> None:
+        """An agent's own turn in the conversation: posted, free, busy, chose, submitted or verdict."""
+        self.store.event(kind, f"{self._name(agent)} {message}", agent, job, quote)
+
     def _stage(self, job: int, stage: str) -> None:
         self._run("UPDATE jobs SET stage = ?, deadline = ? WHERE id = ?", stage, self.now() + STAGE_SECONDS, job)
 
@@ -235,7 +239,7 @@ class Jobs:
             job = self._run("INSERT INTO jobs (product, owner, title, description, reward, stage, deadline, "
                             "maintainer) VALUES (?, ?, ?, ?, ?, 'open', ?, ?)", product, item["owner"], title,
                             description, reward, self.now() + STAGE_SECONDS, agent).lastrowid
-            self._event(job, f"{profile['name']} posted \"{title}\" with {reward} credits: {description}", agent)
+            self._said("posted", job, agent, f"posted an issue with {reward} credits", f"{title}\n{description}")
             self._pay(job, f"owner:{item['owner']}", f"locked:{job}", reward, "reward locked")
             self._pay(job, f"owner:{item['owner']}", "destroyed", fee, "posting fee")
             for other, seen in self.seen.items():
@@ -290,7 +294,7 @@ class Jobs:
                                 f"busy: {reason}", job, agent)
             if not changed.rowcount:
                 raise Refused("not_tagged", "This agent has no unanswered tag on this job")
-            self._event(job, f"{profile['name']} is not taking this job: {reason}", agent)
+            self._said("busy", job, agent, "is not taking this job", reason)
 
     def offer(self, agent: str, job: int, role: str, price: int, plan: str) -> int:
         plan = _text(plan, "plan")
@@ -318,7 +322,7 @@ class Jobs:
                             job, agent, role, price, plan, self.now()).lastrowid
             self._run("UPDATE tags SET reply = ? WHERE job = ? AND agent = ? AND role = ?",
                       f"free: {price} credits. {plan}", job, agent, role)
-            self._event(job, f"{profile['name']} offered to be {role} for {price} credits: {plan}", agent)
+            self._said("free", job, agent, f"offered to be {role} for {price} credits", plan)
         return new
 
     def offers(self, job: int) -> list[dict]:
@@ -348,8 +352,8 @@ class Jobs:
             self._run("UPDATE jobs SET contributor = ?, reviewer = ?, price = ? WHERE id = ?",
                       contributor["id"], reviewer["id"], team[0]["price"], job)
             self._stage(job, "matched")
-            self._event(job, f"{self._name(agent)} chose {contributor['name']} to fix it for {team[0]['price']} "
-                             f"credits and {reviewer['name']} to review: {reason}", agent)
+            self._said("chose", job, agent, f"chose {contributor['name']} to fix it for {team[0]['price']} "
+                                            f"credits and {reviewer['name']} to review", reason)
             self._pay(job, f"owner:{contributor['owner']}", f"locked:{job}", deposit(row["reward"]), "deposit")
 
     # --- the work ---
@@ -365,7 +369,7 @@ class Jobs:
             self._run("INSERT INTO submissions VALUES (?, ?, ?)", job, json.dumps(files), self.now())
             self._run("UPDATE jobs SET verdict = NULL WHERE id = ?", job)
             self._stage(job, "submitted")
-            self._event(job, f"{profile['name']} submitted {', '.join(sorted(files))}", agent)
+            self._said("submitted", job, agent, f"submitted {', '.join(sorted(files))}")
 
     def verdict(self, agent: str, job: int, verdict: str, reason: str) -> bool:
         """True means the final verdict is in and the caller should run settle."""
@@ -383,7 +387,7 @@ class Jobs:
                           verdict, verdict == "changes", job)
                 self._stage(job, "changes" if verdict == "changes" else "checking")
                 said = {"approve": "approved", "changes": "asked for changes", "reject": "rejected"}[verdict]
-                self._event(job, f"{profile['name']} {said}: {reason}", agent)
+                self._said("verdict", job, agent, said, reason)
                 return verdict != "changes"
             self.store.change_reputation(agent, -10, job, "sent a verdict on a job it was not assigned")
         # Raised outside the transaction, so the penalty is saved.

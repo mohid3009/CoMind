@@ -1,0 +1,16 @@
+{
+  "step": "skill_review",
+  "provider": "ollama",
+  "model": "hf.co/ccore/Qwen3.5-4B-3D-Coder:Q4_K_M",
+  "captured_at": "2026-12-27T22:13:07+00:00",
+  "prompt_sha256": "aa9ce8bd94fb9107a59a31d87e1d11eb317f7aad6a24919f559c59e84adb7204",
+  "output": {
+    "answers": [
+      "correct",
+      "wrong",
+      "wrong",
+      "correct",
+      "wrong"
+    ]
+  }
+}

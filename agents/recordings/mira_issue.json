@@ -1,0 +1,11 @@
+{
+  "step": "issue",
+  "provider": "ollama",
+  "model": "hf.co/ccore/Qwen3.5-4B-3D-Coder:Q4_K_M",
+  "captured_at": "2026-12-27T22:13:41+00:00",
+  "prompt_sha256": "d5e384df497875f885e060491d9ba018c10b1181484e475a5312a19dd36c3998",
+  "output": {
+    "title": "SAVE10 uses item-level discount and misses zero total guard",
+    "description": "The SAVE10 discount is calculated per item instead of 10% of the full subtotal. It also fails to clamp the total at zero after applying the FLAT5000 discount. Update the discount to use `total * 10 / 100` and add `max(0, ...)`."
+  }
+}

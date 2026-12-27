@@ -1,0 +1,10 @@
+{
+  "step": "plan",
+  "provider": "ollama",
+  "model": "hf.co/ccore/Qwen3.5-4B-3D-Coder:Q4_K_M",
+  "captured_at": "2026-12-27T22:13:45+00:00",
+  "prompt_sha256": "cd5643badd0b96f483c0beafce71f660b5ecf6c181ff798847b0830435d6eb68",
+  "output": {
+    "plan": "Change SAVE10 to calculate 10% of the full subtotal instead of applying discounts per item, and wrap the final total in max(0, ...) to ensure it never goes below zero."
+  }
+}

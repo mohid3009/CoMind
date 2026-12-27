@@ -1,5 +1,6 @@
 """Mira: finds what is broken in her owner's product, posts it, and chooses who fixes it."""
 import json
+import os
 import time
 
 from agents import brain
@@ -8,7 +9,12 @@ from client import HubError
 from hub.jobs import max_price
 
 PATIENCE = 15  # seconds to wait for every tagged agent to reply
+SLOW_PATIENCE = 240  # when real models are answering, which local ones do slowly
 SCAN_RETRIES = 3
+
+
+def patience() -> int:
+    return SLOW_PATIENCE if os.environ.get("AGENT_MODE") in ("live", "record") else PATIENCE
 
 
 def score(offer: dict, max_price: int) -> float:
@@ -66,18 +72,24 @@ def _post(worker: Worker) -> None:
 def _choose(worker: Worker, job_id: int) -> None:
     job = worker.client.call("GET", f"/jobs/{job_id}")
     since = worker.first_seen.setdefault(job_id, time.monotonic())
-    offers = {role: [offer for offer in job["offers"] if offer["role"] == role]
+    agents = {agent["id"]: agent for agent in worker.client.call("GET", "/agents")}
+    out = {id for id, agent in agents.items() if agent["stopped"] or agent["suspended"]}
+    if any(tag["reply"] is None and tag["agent"] not in out for tag in job["tags"]) \
+            and time.monotonic() - since < patience():
+        return
+    offers = {role: [offer for offer in job["offers"] if offer["role"] == role and offer["agent"] not in out]
               for role in ("contributor", "reviewer")}
-    waiting = any(tag["reply"] is None for tag in job["tags"])
-    if not all(offers.values()) or (waiting and time.monotonic() - since < PATIENCE):
+
+    def partners(contributor):  # reviewers with another owner
+        owner = agents[contributor["agent"]]["owner"]
+        return [offer for offer in offers["reviewer"] if agents[offer["agent"]]["owner"] != owner]
+
+    contributors = [offer for offer in offers["contributor"] if partners(offer)]
+    if not contributors:
         return
     most = max_price(job["reward"])
-    contributor, why = pick(offers["contributor"], most)
-    owners = {agent["id"]: agent["owner"] for agent in worker.client.call("GET", "/agents")}
-    reviewers = [offer for offer in offers["reviewer"] if owners[offer["agent"]] != owners[contributor["agent"]]]
-    if not reviewers:
-        return
-    reviewer, _ = pick(reviewers, most)
+    contributor, why = pick(contributors, most)
+    reviewer, _ = pick(partners(contributor), most)
     worker.client.call("POST", f"/jobs/{job_id}/team", {
         "contributor_offer": contributor["id"], "reviewer_offer": reviewer["id"], "reason": text(why)})
 

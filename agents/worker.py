@@ -7,8 +7,9 @@ import importlib
 import os
 import sys
 import threading
+import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from pathlib import Path
 
@@ -33,6 +34,8 @@ class Settings:
 class Worker:
     beat = 1.0
     pause_after_error = 2.0
+    retry_pause = 5.0  # between tries when the AI service is busy or unreachable
+    retries = 3
 
     def __init__(self, client: HubClient, brain, settings: Settings, on_event: Callable[[str], None]):
         """brain is anything with ask(step, system, prompt, schema), such as the agents.brain module."""
@@ -73,6 +76,18 @@ class Worker:
     def stop(self) -> None:
         self._stop.set()
 
+    def carry_on(self, brain=None) -> None:
+        """The owner fixed the key or the service: start working again, with a new brain if given."""
+        if brain:
+            model = getattr(brain, "model", self.settings.model)
+            if model != self.settings.model:  # the hub puts skills back to claimed, so test them again
+                self.settings = replace(self.settings, model=model)
+                self._reported = False
+                self._tested.clear()
+            self._answers.clear()  # what the old brain said no longer counts
+            self.brain = brain
+        self.problem = self._last = None  # so that the same failure is shown again
+
     @property
     def stopped(self) -> bool:
         return self._stop.is_set()
@@ -108,14 +123,24 @@ class Worker:
                     try:
                         self.reply(tag)
                     except HubError as error:  # one refused reply must not hold up the work
-                        self.say(error.message)
+                        self._hub_said(error)
             if not self.problem and not self.stopped:
                 self.role.work(self, me)
         except HubError as error:
-            self.say(error.message)
+            self._hub_said(error)
         except (ProviderError, RuntimeError) as error:  # the AI, or its recording, can't be used
-            self.problem = str(error)
-            self.say(f"PROBLEM: {self.problem}")
+            self._broken(str(error))
+        except Exception as error:  # a bug or a damaged file: say so, don't die silently every second
+            self._broken(f"Something went wrong in this agent ({type(error).__name__})")
+
+    def _broken(self, why: str) -> None:
+        self.problem = why
+        self.say(f"PROBLEM: {why}")
+
+    def _hub_said(self, error: HubError) -> None:
+        # Without the checker nothing can be tested or paid, so demo.py looks for this line.
+        prefix = "CHECKER UNAVAILABLE: " if error.code == "checker_unavailable" else ""
+        self.say(prefix + error.message)
 
     def _get_ready(self) -> None:
         """Report the model, then take the test for each skill that is only claimed."""
@@ -123,32 +148,61 @@ class Worker:
             self.client.call("POST", "/model", {"model": self.settings.model})
             self._reported = True
         for skill, state in sorted(self.client.call("GET", "/me")["skills"].items()):
-            if state["status"] == "proven" or skill not in ANSWERS or skill in self._tested:
+            if self.stopped or state["status"] == "proven" or skill not in ANSWERS or skill in self._tested:
                 continue
             try:
                 questions = self.client.call("POST", f"/skills/{skill}/start")["questions"]
-                answers = self.ask(f"skill_{skill}", prompts.skill_prompt(skill, questions), ANSWERS[skill])
-                result = self.client.call("POST", f"/skills/{skill}/finish", {"answers": answers.answers})
+                result = self._take_test(skill, prompts.skill_prompt(skill, questions))
+                if not result:
+                    return
             except HubError as error:
-                if error.code not in ("one_try_a_day", "too_many_tries", "bad_answers"):
+                if error.code not in ("one_try_a_day", "too_many_tries"):
                     raise
                 self.say(f"No {skill} test: {error.message}")
             else:
                 self.say(f"Scored {result['score']} of 5 on the {skill} test: {result['status']}")
             self._tested.add(skill)
 
+    def _take_test(self, skill: str, prompt: str) -> dict | None:
+        """Ask and hand in. Answers the hub can't mark are asked for once more; the try isn't used."""
+        step = f"skill_{skill}"
+        for again in (True, False):
+            answers = self.ask(step, prompt, ANSWERS[skill]).answers
+            try:
+                return self._hand_in(skill, answers)
+            except HubError as error:
+                if error.code != "bad_answers":
+                    raise
+                del self._answers[step, prompt]
+                if not again:  # demo.py stops at once on a PROBLEM line
+                    self._broken(f"The {skill} test answers were refused twice: {error.message}")
+        return None
+
+    def _hand_in(self, skill: str, answers: list) -> dict | None:
+        """The test's result, or None if we were stopped before it could be handed in."""
+        while not self.stopped:
+            try:
+                return self.client.call("POST", f"/skills/{skill}/finish", {"answers": answers})
+            except HubError as error:
+                if error.code != "tests_busy":  # busy marking others: our try isn't used, so send it again
+                    raise
+                self._stop.wait(self.retry_pause)
+        return None
+
     def reply(self, tag: dict) -> None:
         """Offer for a tagged job, or say why not."""
         job, why = tag["job"], self._why_not(tag)
+        if not why:
+            price, plan = self.role.offer(self, tag)
+            if self.stopped:
+                return
+            why = self._why_not(tag)  # the owner may have paused while the model was writing
         if why:
             self.client.call("POST", f"/jobs/{job}/decline", {"reason": why})
             self.say(f"Declined \"{tag['title']}\": {why}")
             return
-        price, plan = self.role.offer(self, tag)
-        if not self.stopped:
-            self.client.call("POST", f"/jobs/{job}/offers",
-                             {"role": tag["role"], "price": price, "plan": text(plan)})
-            self.say(f"Offered to take \"{tag['title']}\" for {price} credits")
+        self.client.call("POST", f"/jobs/{job}/offers", {"role": tag["role"], "price": price, "plan": text(plan)})
+        self.say(f"Offered to take \"{tag['title']}\" for {price} credits")
 
     def _why_not(self, tag: dict) -> str | None:
         pay = tag["max_price"]  # the most this job pays this role
@@ -164,13 +218,22 @@ class Worker:
             return f"I ask {self.settings.price} and the job pays at most {pay}"
         if sum(day == self.today() for day in self.taken.values()) >= self.settings.daily_limit:
             return "I have reached my daily limit of jobs"
+        # A fix is one file's new content, so products with more are left to others.
+        if tag["role"] == "contributor" and len(self.client.call("GET", f"/jobs/{tag['job']}").get("files", {})) > 1:
+            return "I can only fix products with one file"
         return None
 
     # --- helpers for the roles ---
 
     def ask(self, step: str, prompt: str, schema):
-        if (step, prompt) not in self._answers:
-            self._answers[step, prompt] = self.brain.ask(step, prompts.SYSTEM, prompt, schema)
+        tries = 0
+        while (step, prompt) not in self._answers:
+            try:
+                self._answers[step, prompt] = self.brain.ask(step, prompts.SYSTEM, prompt, schema)
+            except ProviderError as error:  # a wrong key or no credit stops at once
+                tries += 1
+                if not error.temporary or tries > self.retries or self._stop.wait(self.retry_pause):
+                    raise
         return self._answers[step, prompt]
 
     def assigned(self, me: dict, role: str, *stages: str):
@@ -182,6 +245,7 @@ class Worker:
                     yield job
 
     def say(self, message: str) -> None:
+        message = " ".join(message.split())  # one line, so a model's words can't pose as a PROBLEM line
         if message != self._last:  # a repeating error is said once
             self._last = message
             self.on_event(message)
@@ -194,6 +258,27 @@ class Worker:
 def text(value: str) -> str:
     """A model's words, made to fit the hub's limit of 1 to 2000 characters."""
     return value.strip()[:2000] or "(no words)"
+
+
+def _stop_with_parent(worker: Worker) -> None:
+    """The launcher holds our standard input open. When it closes, the launcher is gone, even if it was killed."""
+    # Read it from another descriptor, as hub/api.py does: on Windows, programs we start can hang on fd 0.
+    pipe = os.dup(0)
+    nothing = os.open(os.devnull, os.O_RDONLY)
+    os.dup2(nothing, 0)
+    os.close(nothing)
+
+    def watch():
+        try:
+            while os.read(pipe, 1024):
+                pass
+        except OSError:
+            pass
+        worker.stop()
+        time.sleep(2)
+        os._exit(0)  # a model call may still be running
+
+    threading.Thread(target=watch, daemon=True).start()
 
 
 def main(settings_role: str, skills: list[str], actions: list[str]) -> None:
@@ -221,6 +306,7 @@ def main(settings_role: str, skills: list[str], actions: list[str]) -> None:
         if error.code != "key_taken":  # already registered: carry on as the same agent
             on_event(f"PROBLEM: could not join the hub: {error.message}")
             raise SystemExit(1)
+    _stop_with_parent(worker)
     try:
         worker.run()
     except KeyboardInterrupt:  # Ctrl+C reaches the agent programs too

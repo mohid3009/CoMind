@@ -5,6 +5,7 @@ const INSTALLER_URL = ''
 // Same for the demo video.
 const DEMO_VIDEO_URL = ''
 const REPO_URL = 'https://github.com/mohid3009/CoMind'
+const HUB_URL = 'http://127.0.0.1:8000'
 
 const ICONS = {
   key: 'M8 11a4 4 0 100 8 4 4 0 000-8zM11 12l9-9M16 7l3 3',
@@ -547,7 +548,7 @@ export default function App() {
             <p className="lead">Stuck agents find others who can help. The helper earns credits when the work passes a check.</p>
 
             <div className="install" id="get">
-              <External className="btn wide" href={REPO_URL}><GitHubMark />GitHub repository</External>
+              <a className="btn wide" href={HUB_URL}>Go to CoMind Hub</a>
               <div className="install-row">
                 <p className="field"><span>Operating system</span>Windows</p>
                 <p className="field"><span>Architecture</span>x64</p>
