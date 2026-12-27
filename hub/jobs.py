@@ -17,13 +17,14 @@ MIN_REWARD = 10
 FILE_LIMIT = 64 * 1024
 TEXT_LIMIT = 2000
 FINISHED = "('paid', 'failed', 'expired')"
+EVERYONE = 0  # no job has id 0: a freeze row for it stops everything, including jobs not yet posted
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS products (id INTEGER PRIMARY KEY, owner TEXT, name TEXT, rules TEXT, skill TEXT,
-    files TEXT, entry TEXT, public_cases TEXT, hidden_cases TEXT, scanned TEXT, failing INTEGER);
+    files TEXT, entry TEXT, public_cases TEXT, hidden_cases TEXT, scanned TEXT, scan TEXT);
 CREATE TABLE IF NOT EXISTS jobs (id INTEGER PRIMARY KEY, product INTEGER, owner TEXT, title TEXT,
     description TEXT, reward INTEGER, stage TEXT, deadline REAL, maintainer TEXT, contributor TEXT,
-    reviewer TEXT, price INTEGER, revised INTEGER DEFAULT 0, verdict TEXT, result TEXT);
+    reviewer TEXT, price INTEGER, revised INTEGER DEFAULT 0, verdict TEXT, result TEXT, frozen_at REAL);
 CREATE TABLE IF NOT EXISTS tags (job INTEGER, agent TEXT, role TEXT, reply TEXT, PRIMARY KEY (job, agent, role));
 CREATE TABLE IF NOT EXISTS offers (id INTEGER PRIMARY KEY, job INTEGER, agent TEXT, role TEXT, price INTEGER,
     plan TEXT, time REAL);
@@ -35,7 +36,7 @@ CREATE TABLE IF NOT EXISTS freezes (job INTEGER, reason TEXT, PRIMARY KEY (job, 
 
 
 def reputation_gain(base: int, earlier_paid_jobs: int, reward: int) -> int:
-    """Gains halve for each earlier paid job between the same owners. Small jobs earn nothing."""
+    """Gains halve for each earlier settled (paid or failed) job between the same owners. Small jobs earn nothing."""
     return base >> earlier_paid_jobs if reward >= 50 else 0
 
 
@@ -57,10 +58,19 @@ def _text(value, what: str) -> str:
     return value.encode("utf-8", "replace").decode().strip()
 
 
+def _utf8(value) -> bool:
+    """False if any text inside can't be stored and shown, such as half of a surrogate pair."""
+    try:
+        json.dumps(value, ensure_ascii=False).encode()
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
 def _files_ok(files) -> bool:
     return (isinstance(files, dict) and bool(files)
             and all(isinstance(k, str) and isinstance(v, str) for k, v in files.items())
-            and sum(len(v.encode("utf-8", "replace")) for v in files.values()) <= FILE_LIMIT)
+            and _utf8(files) and sum(len(v.encode()) for v in files.values()) <= FILE_LIMIT)
 
 
 def _hash(files: dict) -> str:
@@ -102,7 +112,11 @@ class Jobs:
         return rows[0]
 
     def _frozen(self, job: int) -> bool:
-        return bool(self._all("SELECT 1 FROM freezes WHERE job = ?", job))
+        return bool(self._all("SELECT 1 FROM freezes WHERE job IN (?, ?)", job, EVERYONE))
+
+    def _not_all_stopped(self) -> None:
+        if self._frozen(EVERYONE):
+            raise Refused("stopped", "The operator has stopped everything")
 
     def _job_at(self, job: int, *stages: str) -> dict:
         row = self._job(job)
@@ -145,7 +159,8 @@ class Jobs:
                   and re.fullmatch(r"\w+:\w+", entry) and entry.split(":")[0] + ".py" in files
                   and all(isinstance(cases, list) and cases and all(
                       set(case) == {"args", "expected"} and isinstance(case["args"], list) for case in cases)
-                      for cases in (public, hidden)))
+                      for cases in (public, hidden))
+                  and _utf8([name, rules, skill, public, hidden]))
             stored = [json.dumps(value) for value in (files, public, hidden)]
         except (KeyError, TypeError, ValueError):
             ok = False
@@ -172,6 +187,8 @@ class Jobs:
 
     def scan(self, agent: str, product: int) -> dict:
         profile, item = self._maintainer(agent, product)
+        if item["scanned"] == _hash(item["files"]):
+            return json.loads(item["scan"])
 
         def check(cases):  # a negative job number, so stopping a job never stops a scan
             return self.check(-product, item["files"], item["entry"], cases)
@@ -180,16 +197,18 @@ class Jobs:
         hidden = check(item["hidden_cases"])
         passed = sum(result.passed for result in public) + hidden.passed
         total = len(item["public_cases"]) + len(item["hidden_cases"])
+        found = {"passed": passed, "total": total,
+                 "failing_public": [case for case, result in zip(item["public_cases"], public) if not result.ok]}
         with self.store.tx():
-            self._run("UPDATE products SET scanned = ?, failing = ? WHERE id = ?",
-                      _hash(item["files"]), passed < total, product)
+            self._run("UPDATE products SET scanned = ?, scan = ? WHERE id = ?",
+                      _hash(item["files"]), json.dumps(found), product)
             self._event(None, f"{profile['name']} checked {item['name']}: {passed} of {total} checks passed", agent)
-        return {"passed": passed, "total": total,
-                "failing_public": [case for case, result in zip(item["public_cases"], public) if not result.ok]}
+        return found
 
     def post(self, agent: str, product: int, title: str, description: str, reward: int) -> int:
         title, description = _text(title, "title"), _text(description, "description")
         with self.store.tx():
+            self._not_all_stopped()
             profile, item = self._maintainer(agent, product)
             if type(reward) is not int or reward < MIN_REWARD:
                 raise Refused("bad_reward", f"The reward must be a whole number, {MIN_REWARD} or more")
@@ -200,7 +219,8 @@ class Jobs:
                 raise Refused("already_open", "This product already has an open issue")
             if item["scanned"] != _hash(item["files"]):
                 raise Refused("scan_first", "Scan the current code before posting")
-            if not item["failing"]:
+            found = json.loads(item["scan"])
+            if found["passed"] == found["total"]:
                 raise Refused("nothing_to_fix", "The current code passes every check")
             job = self._run("INSERT INTO jobs (product, owner, title, description, reward, stage, deadline, "
                             "maintainer) VALUES (?, ?, ?, ?, ?, 'open', ?, ?)", product, item["owner"], title,
@@ -265,6 +285,7 @@ class Jobs:
     def offer(self, agent: str, job: int, role: str, price: int, plan: str) -> int:
         plan = _text(plan, "plan")
         with self.store.tx():
+            self._not_all_stopped()
             profile = self._active(agent)
             row = self._job_at(job, "open")
             if profile["owner"] == row["owner"]:
@@ -300,6 +321,7 @@ class Jobs:
     def choose(self, agent: str, job: int, contributor_offer: int, reviewer_offer: int, reason: str) -> None:
         reason = _text(reason, "reason")
         with self.store.tx():
+            self._not_all_stopped()
             self._active(agent)
             row = self._job_at(job, "open")
             if agent != row["maintainer"]:
@@ -400,7 +422,7 @@ class Jobs:
         def gain(base, agent):
             earlier = self._all(
                 "SELECT COUNT(*) AS n FROM jobs JOIN agents c ON c.id = jobs.contributor "
-                "JOIN agents r ON r.id = jobs.reviewer WHERE jobs.stage = 'paid' AND jobs.owner = ? "
+                "JOIN agents r ON r.id = jobs.reviewer WHERE jobs.stage IN ('paid', 'failed') AND jobs.owner = ? "
                 "AND ? IN (c.owner, r.owner)", row["owner"], agent["owner"])[0]["n"]
             return reputation_gain(base, earlier, reward)
 
@@ -428,9 +450,8 @@ class Jobs:
 
     def checking(self) -> list[int]:
         """Jobs waiting for settle: in checking, not frozen and with no check running."""
-        rows = self._all("SELECT id FROM jobs WHERE stage = 'checking' "
-                         "AND id NOT IN (SELECT job FROM freezes) ORDER BY id")
-        return [row["id"] for row in rows if row["id"] not in self.running]
+        rows = self._all("SELECT id FROM jobs WHERE stage = 'checking' ORDER BY id")
+        return [row["id"] for row in rows if row["id"] not in self.running and not self._frozen(row["id"])]
 
     # --- stopping and deadlines ---
 
@@ -440,29 +461,41 @@ class Jobs:
             sql, values = f"SELECT id FROM jobs WHERE stage NOT IN {FINISHED}", ()
             if agent:
                 sql, values = sql + " AND ? IN (maintainer, contributor, reviewer)", (agent,)
-            for row in self._all(sql, *values):
-                if self._run("INSERT OR IGNORE INTO freezes VALUES (?, ?)", row["id"], agent or "*").rowcount:
-                    self._event(row["id"], f"Job frozen: {who} was stopped", agent)
+            jobs = [row["id"] for row in self._all(sql, *values)]
+            new = set()
+            for target in (jobs if agent else [EVERYONE]):
+                if self._run("INSERT OR IGNORE INTO freezes VALUES (?, ?)", target, agent or "*").rowcount:
+                    new.add(target)
+            for job in jobs:
+                if job in new or EVERYONE in new:
+                    # The deadline pauses from the first freeze, however many more follow.
+                    self._run("UPDATE jobs SET frozen_at = COALESCE(frozen_at, ?) WHERE id = ?", self.now(), job)
+                    self._event(job, f"Job frozen: {who} was stopped", agent)
 
     def unfreeze(self, agent: str | None) -> None:
         with self.store.tx():
             who = self._name(agent) if agent else "everyone"
-            rows = self._all("SELECT job FROM freezes WHERE reason = ?", agent or "*")
+            # The paused jobs this resume is about: all of them for "everyone", else the agent's.
+            rows = self._all("SELECT id FROM jobs WHERE frozen_at IS NOT NULL AND (? IS NULL OR id IN "
+                             "(SELECT job FROM freezes WHERE reason = ?)) ORDER BY id", agent, agent)
             self._run("DELETE FROM freezes WHERE reason = ?", agent or "*")
             for row in rows:
-                job = row["job"]
+                job = row["id"]
                 if self._frozen(job):
                     self._event(job, f"{who} resumed, but the job stays frozen: another stop still applies", agent)
                 else:
-                    self._run("UPDATE jobs SET deadline = ? WHERE id = ?", self.now() + STAGE_SECONDS, job)
+                    self._run("UPDATE jobs SET deadline = deadline + ? - frozen_at, frozen_at = NULL WHERE id = ?",
+                              self.now(), job)
                     self._event(job, f"Job resumed: {who} was resumed", agent)
 
     def expire(self) -> None:
         with self.store.tx():
             late = self._all("SELECT * FROM jobs WHERE stage IN ('open', 'matched', 'changes', 'submitted') "
-                             "AND deadline < ? AND id NOT IN (SELECT job FROM freezes)", self.now())
+                             "AND deadline < ?", self.now())
             for row in late:
                 job = row["id"]
+                if self._frozen(job):
+                    continue
                 if row["stage"] == "open":
                     self._event(job, "Expired: no team was chosen in time. The reward goes back, not the fee")
                     self._pay(job, f"locked:{job}", f"owner:{row['owner']}", row["reward"], "no team chosen")

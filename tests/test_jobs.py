@@ -346,17 +346,128 @@ def test_stop_during_check(world):
     assert world.stage(job) == "paid"
 
 
-def test_freeze_everything_blocks_actions(world):
+def test_freeze_pauses_the_deadline(world):
+    job = world.matched()
+    for _ in range(3):  # stopping and resuming again and again must not keep the job alive
+        world.time += 250
+        world.jobs.freeze(world.cole)
+        world.time += 10_000
+        world.jobs.expire()
+        assert world.stage(job) == "matched"
+        world.jobs.unfreeze(world.cole)
+        world.jobs.expire()
+    assert world.stage(job) == "failed" and world.reputation(world.cole) == -25
+
+
+def test_pause_runs_from_the_first_freeze(world):
+    job = world.matched()
+    deadline = world.jobs.get(job)["deadline"]
+    world.jobs.freeze(world.cole)
+    world.time += 100
+    world.jobs.freeze(None)
+    world.jobs.freeze(world.cole)  # repeating a stop changes nothing
+    world.time += 100
+    world.jobs.unfreeze(world.cole)
+    assert world.jobs.get(job)["frozen"]
+    world.time += 100
+    world.jobs.unfreeze(None)
+    assert not world.jobs.get(job)["frozen"]
+    assert world.jobs.get(job)["deadline"] == deadline + 300
+    world.jobs.unfreeze(None)  # resuming what is not stopped adds no time
+    assert world.jobs.get(job)["deadline"] == deadline + 300
+
+
+def test_stop_everything_covers_new_work(world):
     job = world.matched()
     world.jobs.freeze(None)
     refused("frozen", world.jobs.submit, world.cole, job, {"pricing.py": FIXED})
+    world.product = world.jobs.add_product("shop", PRODUCT)
+    refused("stopped", world.post)
     world.time += 10_000
     world.jobs.expire()
     assert world.stage(job) == "matched"
+    world.jobs.freeze(world.cole)
     world.jobs.unfreeze(None)
-    world.time += 599
-    world.jobs.expire()  # the stage got a fresh 10 minutes
-    assert world.stage(job) == "matched"
+    assert world.jobs.get(job)["frozen"]  # Cole is still stopped
+    world.post()
+    world.jobs.unfreeze(world.cole)
+    assert not world.jobs.get(job)["frozen"]
+
+
+def test_stop_everything_blocks_offers_choosing_and_tags(world):
+    for agent in (world.cole, world.rhea):
+        world.jobs.heartbeat(agent)
+    job = world.post()
+    first = world.jobs.offer(world.cole, job, "contributor", 60, "Fix it")
+    second = world.jobs.offer(world.rhea, job, "reviewer", 20, "Review it")
+    world.jobs.freeze(None)
+    refused("stopped", world.jobs.offer, world.rhea, job, "reviewer", 20, "again")
+    refused("stopped", world.jobs.choose, world.mira, job, first, second, "why")
+    late = world.agent("dan", "Late", ["contribute"], "python")
+    assert world.jobs.heartbeat(late) == [] and len(world.jobs.get(job)["tags"]) == 2
+    assert world.jobs.get(job)["frozen"]
+    world.jobs.unfreeze(None)
+    assert [tag["job"] for tag in world.jobs.heartbeat(late)] == [job]
+
+
+def test_stop_everything_holds_checking_jobs(world):
+    job = world.submitted()
+    world.jobs.verdict(world.rhea, job, "approve", "good")
+    world.jobs.freeze(None)
+    assert world.jobs.checking() == []
+    world.jobs.settle(job)
+    assert world.stage(job) == "checking"
+    world.jobs.unfreeze(None)
+    assert world.jobs.checking() == [job]
+
+
+def test_text_that_is_not_utf8_is_refused(world):
+    bad = "\ud800"
+    case = {"args": [bad], "expected": 1}
+    for change in ({"name": bad}, {"rules": bad}, {"skill": bad}, {"files": {"pricing.py": bad}},
+                   {"files": {"pricing.py": "x", bad: "x"}}, {"public_cases": [case]},
+                   {"hidden_cases": [{"args": [], "expected": {bad: 1}}]}):
+        refused("bad_product", world.jobs.add_product, "shop", {**PRODUCT, **change})
+    job = world.matched()
+    refused("bad_files", world.jobs.submit, world.cole, job, {"pricing.py": bad})
+    refused("bad_files", world.jobs.submit, world.cole, job, {bad: "x"})
+    json.dumps(world.jobs.list(), ensure_ascii=False).encode()
+
+
+def test_failed_jobs_count_as_repeats(world):
+    world.finish(BUGGY, "reject")
+    assert world.reputation(world.rhea) == 5
+    world.finish(FIXED, "approve")
+    assert (world.reputation(world.cole), world.reputation(world.rhea)) == (-25 + 5, 5 + 2)
+
+
+def test_five_paid_jobs_shrink_the_gain(world):
+    gains = []
+    for _ in range(5):
+        world.product = world.jobs.add_product("shop", PRODUCT)
+        before = world.reputation(world.cole)
+        world.finish(FIXED, "approve")
+        gains.append(world.reputation(world.cole) - before)
+    assert gains == [10, 5, 2, 1, 0]
+
+
+def test_scan_is_remembered_until_the_code_changes(world):
+    runs = []
+
+    def check(*args):
+        runs.append(1)
+        return fake_check(*args)
+
+    world.jobs.check = check
+    first = world.jobs.scan(world.mira, world.product)
+    containers = len(runs)
+    assert world.jobs.scan(world.mira, world.product) == first and len(runs) == containers
+    assert first == {"passed": 1, "total": 3, "failing_public": [PRODUCT["public_cases"][1]]}
+    refused("not_your_product", world.jobs.scan, world.cole, world.product)
+    world.finish(FIXED, "approve")
+    before = len(runs)
+    assert world.jobs.scan(world.mira, world.product) == {"passed": 3, "total": 3, "failing_public": []}
+    assert len(runs) > before
 
 
 def test_deadlines():
