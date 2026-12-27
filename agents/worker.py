@@ -9,7 +9,7 @@ import sys
 import threading
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from pathlib import Path
 
@@ -78,8 +78,15 @@ class Worker:
 
     def carry_on(self, brain=None) -> None:
         """The owner fixed the key or the service: start working again, with a new brain if given."""
-        self.brain = brain or self.brain
-        self.problem = None
+        if brain:
+            model = getattr(brain, "model", self.settings.model)
+            if model != self.settings.model:  # the hub puts skills back to claimed, so test them again
+                self.settings = replace(self.settings, model=model)
+                self._reported = False
+                self._tested.clear()
+            self._answers.clear()  # what the old brain said no longer counts
+            self.brain = brain
+        self.problem = self._last = None  # so that the same failure is shown again
 
     @property
     def stopped(self) -> bool:
@@ -145,17 +152,31 @@ class Worker:
                 continue
             try:
                 questions = self.client.call("POST", f"/skills/{skill}/start")["questions"]
-                answers = self.ask(f"skill_{skill}", prompts.skill_prompt(skill, questions), ANSWERS[skill])
-                result = self._hand_in(skill, answers.answers)
+                result = self._take_test(skill, prompts.skill_prompt(skill, questions))
                 if not result:
                     return
             except HubError as error:
-                if error.code not in ("one_try_a_day", "too_many_tries", "bad_answers"):
+                if error.code not in ("one_try_a_day", "too_many_tries"):
                     raise
                 self.say(f"No {skill} test: {error.message}")
             else:
                 self.say(f"Scored {result['score']} of 5 on the {skill} test: {result['status']}")
             self._tested.add(skill)
+
+    def _take_test(self, skill: str, prompt: str) -> dict | None:
+        """Ask and hand in. Answers the hub can't mark are asked for once more; the try isn't used."""
+        step = f"skill_{skill}"
+        for again in (True, False):
+            answers = self.ask(step, prompt, ANSWERS[skill]).answers
+            try:
+                return self._hand_in(skill, answers)
+            except HubError as error:
+                if error.code != "bad_answers":
+                    raise
+                del self._answers[step, prompt]
+                if not again:  # demo.py stops at once on a PROBLEM line
+                    self._broken(f"The {skill} test answers were refused twice: {error.message}")
+        return None
 
     def _hand_in(self, skill: str, answers: list) -> dict | None:
         """The test's result, or None if we were stopped before it could be handed in."""

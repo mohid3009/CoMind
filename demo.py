@@ -4,7 +4,7 @@
     python demo.py --serve    keep the hub open afterwards
     python demo.py --mode live    or record: real calls, using ANTHROPIC_API_KEY
     python demo.py --mode record --provider ollama    the same with a free local model (--model picks it)
-Recording replaces agents/recordings only if the job is paid.
+Recording replaces agents/recordings only if the job is paid and every reply needed for a replay is there.
 Needs Docker: every skill test and submission really runs in it.
 """
 import argparse
@@ -134,21 +134,67 @@ def label(mode: str) -> str:
     return f"{mode.upper()} replies from {describe(provider, os.environ.get('AGENT_MODEL', brain.MODEL))}"
 
 
-def recording(job) -> bool:
-    """Record into a temporary folder and keep it only if the job was paid, so a failed run damages nothing."""
-    with tempfile.TemporaryDirectory() as new:
-        os.environ["AGENT_RECORDINGS"] = new
-        try:
-            paid = job()
-            if paid:
-                shutil.rmtree(brain.RECORDINGS, ignore_errors=True)
-                shutil.copytree(new, brain.RECORDINGS)
-        finally:
-            del os.environ["AGENT_RECORDINGS"]
-    return paid
+def unreplayable(job: dict, saved: set[str]) -> str | None:
+    """Why the replies saved in this run could not be replayed later, or None if they can."""
+    if job["stage"] != "paid":
+        return "the job was not paid"
+    silent = sorted(tag["name"] for tag in job["tags"] if tag["reply"] is None)
+    if silent:  # a plan that arrives late is missing or stale, and in a replay it would be asked for
+        return f"{', '.join(silent)} did not reply before the team was chosen"
+    needed = {"mira_issue"}
+    for module, name, _, _ in TEAM:
+        needed.add(f"{name}_skill_{'review' if module == 'reviewer' else 'python'}")
+        if module == "contributor":
+            needed.add(f"{name}_plan")
+    revised = any(verdict["verdict"] == "changes" for verdict in job["verdicts"])
+    for role, steps in (("contributor", ("fix", "revision")), ("reviewer", ("review", "review_revision"))):
+        needed.update(f"{job['agents'][role]['name']}_{step}" for step in steps[:1 + revised])
+    absent = sorted({name.lower() for name in needed} - saved)
+    return f"replies are missing: {', '.join(absent)}" if absent else None
 
 
-def run(hub: DemoHub, mode: str) -> bool:
+def keep(new: Path) -> None:
+    """Swap the new recordings in by renaming, so that neither set is ever half there."""
+    target = brain.RECORDINGS
+    staged, old = target.with_name(target.name + ".new"), target.with_name(target.name + ".old")
+    try:
+        shutil.rmtree(staged, ignore_errors=True)
+        shutil.copytree(new, staged)
+        if target.exists():
+            shutil.rmtree(old, ignore_errors=True)
+            target.rename(old)
+        staged.rename(target)
+    except OSError as error:
+        if old.exists() and not target.exists():
+            old.rename(target)
+        raise Failed(f"could not replace {target} ({error}). The new recordings are kept in "
+                     f"{staged if staged.exists() else new}") from None
+    shutil.rmtree(old, ignore_errors=True)
+    shutil.rmtree(new, ignore_errors=True)
+
+
+def recording(run_job) -> dict:
+    """Record into a temporary folder, and keep it only if it can be replayed. A failed run damages nothing."""
+    new = Path(tempfile.mkdtemp(prefix="comind-recording-"))
+    os.environ["AGENT_RECORDINGS"] = str(new)
+    try:
+        job = run_job()
+        why = unreplayable(job, {path.stem for path in new.glob("*.json")})
+    except BaseException:
+        shutil.rmtree(new, ignore_errors=True)
+        raise
+    finally:
+        del os.environ["AGENT_RECORDINGS"]
+    if why:
+        shutil.rmtree(new, ignore_errors=True)
+        show(f"Recordings not saved: {why}. The old ones were left as they were.")
+    else:
+        keep(new)
+        show("Recordings saved.")
+    return job
+
+
+def run(hub: DemoHub, mode: str) -> dict:
     show(f"CoMind demo. {label(mode)}.")
     show("The hub, skill tests, matching, checks and payments are real.")
     show("")
@@ -172,7 +218,7 @@ def run(hub: DemoHub, mode: str) -> bool:
             show(f"  {name:<8} {amount}")
     show(f"  locked {state['credits']['locked']}, destroyed {state['credits']['destroyed']}")
     show("Reputation: " + ", ".join(f"{agent['name']} {agent['reputation']}" for agent in state["agents"]))
-    return job["stage"] == "paid"
+    return job
 
 
 def main() -> int:
@@ -198,11 +244,8 @@ def main() -> int:
         elif os.environ.get("AGENT_PROVIDER", "claude") == "claude":
             providers.api_key()  # fail now if there is no key
         with DemoHub() as hub:
-            if args.mode == "record":
-                paid = recording(lambda: run(hub, args.mode))
-                show("Recordings saved." if paid else "Not paid, so the old recordings were left as they were.")
-            else:
-                paid = run(hub, args.mode)
+            job = recording(lambda: run(hub, args.mode)) if args.mode == "record" else run(hub, args.mode)
+            paid = job["stage"] == "paid"
             if args.serve:
                 show(f"The hub stays open at {hub.url}  (operator login: operator / {hub.operator_password})")
                 show("Press Ctrl+C to stop.")

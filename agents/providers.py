@@ -108,7 +108,9 @@ class OpenAIFormat:
                 raise ProviderError("This service needs an API key")
             headers = {"Authorization": f"Bearer {key}"} if key else {}
             # A local model on a small computer can take minutes to load and answer.
-            self.http = httpx.Client(base_url=base_url.rstrip("/"), headers=headers, timeout=600)
+            # No proxy for this computer's own services: a system proxy can't reach them.
+            self.http = httpx.Client(base_url=base_url.rstrip("/"), headers=headers, timeout=600,
+                                     trust_env=not local)
         except (ValueError, httpx.InvalidURL):
             raise invalid from None
 

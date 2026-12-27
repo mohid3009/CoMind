@@ -5,6 +5,7 @@ import subprocess
 import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
 import anthropic
 import httpx
@@ -447,21 +448,71 @@ def test_provider_names():
     assert providers.provider_name("openai_format", "https://example.com/v1") == "openai_format"
 
 
-@pytest.mark.parametrize("paid", [True, False])
-def test_recordings_are_replaced_only_after_a_payment(tmp_path, monkeypatch, paid):
+FULL_SET = {"mira_issue", "cole_skill_python", "cleo_skill_python", "rhea_skill_review", "cole_plan", "cleo_plan",
+            "cole_fix", "rhea_review"}
+
+
+def paid_job(**changes):
+    return {"stage": "paid", "verdicts": [{"verdict": "approve"}],
+            "agents": {"contributor": {"name": "Cole"}, "reviewer": {"name": "Rhea"}},
+            "tags": [{"name": name, "reply": "free"} for name in ("Cole", "Cleo", "Rhea")], **changes}
+
+
+@pytest.fixture
+def recorded(tmp_path, monkeypatch):
+    """A good set already in place."""
     good = tmp_path / "recordings"
     good.mkdir()
     (good / "old.json").write_text("{}")
     monkeypatch.setattr(brain, "RECORDINGS", good)
     monkeypatch.delenv("AGENT_RECORDINGS", raising=False)
+    return good
 
-    def job():
-        (brain.folder() / "new.json").write_text("{}")
-        return paid
 
-    assert demo.recording(job) == paid
-    assert [path.name for path in good.iterdir()] == (["new.json"] if paid else ["old.json"])
+def record(job, names=FULL_SET):
+    def run():
+        for name in names:
+            (brain.folder() / f"{name}.json").write_text("{}")
+        return job
+
+    return demo.recording(run)
+
+
+def test_a_complete_set_replaces_the_old_one(recorded):
+    record(paid_job())
+    assert {path.stem for path in recorded.iterdir()} == FULL_SET
+    assert [path.name for path in recorded.parent.iterdir()] == ["recordings"]
     assert "AGENT_RECORDINGS" not in os.environ
+
+
+@pytest.mark.parametrize("job, names, why", [
+    (paid_job(stage="failed"), FULL_SET, "not paid"),
+    (paid_job(tags=[{"name": "Cole", "reply": "free"}, {"name": "Cleo", "reply": None}]), FULL_SET,
+     "Cleo did not reply"),
+    (paid_job(), FULL_SET - {"cleo_plan"}, "cleo_plan"),
+    (paid_job(verdicts=[{"verdict": "changes"}, {"verdict": "approve"}]), FULL_SET, "cole_revision"),
+])
+def test_an_unreplayable_set_is_not_saved(recorded, capsys, job, names, why):
+    record(job, names)
+    assert [path.name for path in recorded.iterdir()] == ["old.json"]
+    assert why in capsys.readouterr().out
+
+
+def test_a_failed_swap_keeps_both_sets(recorded, monkeypatch):
+    real = Path.rename
+
+    def locked(self, target):
+        if self == recorded:
+            raise PermissionError("in use")
+        return real(self, target)
+
+    monkeypatch.setattr(Path, "rename", locked)
+    with pytest.raises(demo.Failed) as caught:
+        record(paid_job())
+    kept = recorded.with_name("recordings.new")
+    assert str(kept) in str(caught.value)
+    assert {path.stem for path in kept.iterdir()} == FULL_SET
+    assert [path.name for path in recorded.iterdir()] == ["old.json"]
 
 
 def test_the_hub_gets_no_keys(monkeypatch):
@@ -527,3 +578,74 @@ def test_a_busy_marker_gets_the_same_answers_again():
     worker.retry_pause = 0
     worker._get_ready()
     assert asked == ["skill_review"] and handed_in == [{"answers": ["wrong"]}] * 3
+
+
+@pytest.mark.parametrize("skill, count", [("python", 2), ("review", 3)])
+def test_skill_prompt_states_the_number_of_answers(skill, count):
+    prompt = brain.skill_prompt(skill, [{"rule": "r"}] * count)
+    assert f"exactly {count} answers" in prompt and "in the order of the questions" in prompt
+
+
+@pytest.mark.parametrize("refusals, problem", [(1, False), (2, True)])
+def test_refused_answers_are_asked_for_once_more(refusals, problem):
+    handed_in, asked, said = [], [], []
+
+    class Hub:
+        def call(self, method, path, body=None):
+            if path.endswith("/finish"):
+                handed_in.append(body["answers"])
+                if len(handed_in) <= refusals:
+                    raise HubError("bad_answers", "Send 5 answers")
+                return {"score": 5, "status": "proven"}
+            return {"skills": {"review": {"status": "claimed"}}, "questions": []}
+
+    class Brain:
+        def ask(self, step, system, prompt, schema):
+            asked.append(step)
+            return schema(answers=["wrong"] * len(asked))
+
+    worker = Worker(Hub(), Brain(), SETTINGS, said.append)
+    worker._get_ready()
+    assert len(asked) == 2 and handed_in == [["wrong"], ["wrong", "wrong"]]
+    assert (worker.problem is not None) == problem
+    assert any(line.startswith("PROBLEM") and "Send 5 answers" in line for line in said) == problem
+
+
+def test_the_same_failure_is_shown_again_after_carry_on():
+    said = []
+    worker = Worker(TagHub(), None, SETTINGS, said.append)
+    worker.say("PROBLEM: no credit")
+    worker.carry_on()
+    worker.say("PROBLEM: no credit")
+    assert said == ["PROBLEM: no credit"] * 2
+
+
+def test_carry_on_with_another_model_reports_it_and_retakes_tests():
+    class Brain:
+        model = "new-model"
+
+        def ask(self, step, system, prompt, schema):
+            return schema(answers=["wrong"])
+
+    class Hub(TagHub):
+        def call(self, method, path, body=None):
+            self.sent.append((path, body))
+            return {"skills": {"review": {"status": "claimed"}}, "questions": [], "score": 5, "status": "proven"}
+
+    hub = Hub()
+    worker = Worker(hub, Brain(), SETTINGS, lambda message: None)
+    worker.carry_on(Brain())
+    worker._get_ready()
+    worker._get_ready()  # the fake still says "claimed", but one try per model is enough
+    worker.settings = SETTINGS
+    hub.sent.clear()
+    worker.carry_on(Brain())
+    worker._get_ready()
+    assert ("/model", {"model": "new-model"}) in hub.sent
+    assert "/skills/review/finish" in [path for path, _ in hub.sent]
+
+
+def test_a_local_address_is_not_sent_through_a_proxy(service, monkeypatch):
+    monkeypatch.setenv("HTTP_PROXY", "http://127.0.0.1:9")
+    monkeypatch.delenv("NO_PROXY", raising=False)
+    assert providers.connect("openai_format", "", service).ask("m", "s", "p", brain.Plan).plan == "do it"

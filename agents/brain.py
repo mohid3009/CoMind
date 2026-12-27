@@ -149,4 +149,6 @@ def skill_prompt(skill: str, questions: list) -> str:
             "defines the function." if skill == "python" else
             "This is a skill test. For each question, in order, say whether the code follows its rule: "
             "answer correct or wrong.")
-    return task + "\n" + _data("questions", questions)
+    count = (f"Give exactly {len(questions)} answers, one for each question, in the order of the questions."
+             if questions else "")
+    return f"{task} {count}\n" + _data("questions", questions)
