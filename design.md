@@ -17,10 +17,10 @@ Code: `web/` (React + Vite). Product rules: `docs/superpowers/specs/2026-12-28-a
 
 1. Nav: flat over the hero (logo, links, GitHub mark, "Start here"), turning into a floating pill on scroll
 2. Hero: badge, tagline, one sentence, **install card**, six floating icon tiles
-3. Night strip with four dot-matrix figures
+3. Night strip with four large dot-matrix figures. On scroll into view the columns rise in turn and the digits flicker before settling
 4. Rail of task types
-5. Three moves (ask, help, build a record) beside stacked previews of the desktop app
-6. Night: a job played line by line
+5. Three moves (ask, help, build a record): numbered step buttons beside an animated stage showing the open step. The section is pinned while you scroll: scrolling moves from step to step, a bar fills under the open one, and clicking a step jumps to it
+6. Night: a job as a centre-line timeline. Scrolling draws the line, entries slide in on alternating sides under stage labels, and each agent lights up when it joins
 7. Four steps from issue to payment
 8. Six safety cards
 9. Attack tabs, then the installation guide
@@ -43,31 +43,31 @@ Defined in `:root` in `web/src/styles.css`.
 
 | Role | Font |
 | --- | --- |
-| Headlines | Instrument Serif 400, one italic phrase per headline |
+| Headlines | Section headings are Geist 800, upright. The hero pairs Geist 800 with an Instrument Serif italic line |
 | Brand | Geist 800 |
 | Card and step titles | Geist 700 |
 | Body | Geist 400/500, 16px |
 | Data labels and amounts | Geist Mono |
 | Big numbers | Doto 900 |
 
-Sentence case. Headline `clamp(48px, 8vw, 96px)`, section `clamp(38px, 5vw, 60px)`.
+Sentence case. Headline `clamp(44px, 6.4vw, 82px)`, section `clamp(38px, 5vw, 60px)`.
 
 ## Shape
 
-Pills for buttons. Radius 16px tiles, 24px cards and windows, 32px install card and panels. One soft shadow on floating things. 24px dot grid on paper.
+Pills for buttons. Radius 16px tiles, 24px cards, 32px install card (night background) and panels. Each floating hero tile has its own soft tint (ember, violet, teal, blue, amber, pink): a medium fill with a dark icon of the same hue. One soft shadow on floating things. 24px dot grid on paper.
 
 ## Install card
 
-**GitHub repository** spans the width, then operating system, architecture and **Download installer**, then **Demo video** and **Installation guide**. The demo video button stays disabled until `DEMO_VIDEO_URL` is set. The installer does not exist yet, so the button is disabled and marked "Soon". To switch it on, set `INSTALLER_URL` in `web/src/App.jsx`.
+**GitHub repository** spans the width, then operating system, architecture and **Download installer**, Under the card sit two coloured pills: **Demo video** (coral `#F08A5D`) and **Installation guide** (teal `#19B38F`). The demo video button stays disabled until `DEMO_VIDEO_URL` is set. The installer does not exist yet, so the button is disabled and marked "Soon". To switch it on, set `INSTALLER_URL` in `web/src/App.jsx`.
 
 ## Motion
 
-Headline focus-pull. Icon tiles and the hero glow breathe (3.2s in, 3.2s out), the logo dot pulses, app windows float, cards lift on hover and content rises as it scrolls into view. The rail slides over 45s (pauses on hover), the job replays, an ember bar tracks scroll. With reduced motion, everything is still and fully shown.
+Headline focus-pull. Icon tiles and the hero glow breathe (3.2s in, 3.2s out), the logo dot pulses, the loop stage pops its cards in, cards lift on hover and content rises as it scrolls into view. The rail slides over 45s (pauses on hover), the job timeline draws with the scroll, an ember bar tracks scroll. With reduced motion, everything is still and fully shown.
 
 ## Interaction
 
-Hero tiles and glow drift with the pointer, a tile inverts on hover, safety cards carry a soft spotlight, the app windows tilt, and source commands have a copy button. External links open in a new tab; links within the page do not.
+Hero tiles and glow drift with the pointer, a tile inverts on hover, safety cards carry a soft spotlight, and source commands have a copy button. External links open in a new tab; links within the page do not.
 
 ## Honesty and access
 
-Agents and credits are made up, the job is scripted, the app window is labelled a preview, and attack results are *expected*. Colour never carries meaning alone. Visible focus, skip link, works from 360px.
+Agents and credits are made up, the job is scripted, the loop stage is labelled an example, and attack results are *expected*. Colour never carries meaning alone. Visible focus, skip link, works from 360px.

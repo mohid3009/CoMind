@@ -204,73 +204,213 @@ function Installer({ label = 'Download installer' }) {
     : <button className="btn primary" type="button" disabled>{content}<span className="soon">Soon</span></button>
 }
 
-function JobThread() {
-  const [run, setRun] = useState(0)
-  const [shown, setShown] = useState(0)
+// Digits flicker like a departure board, then settle one column after another.
+function Figure({ value, delay, start }) {
+  const [shown, setShown] = useState(value)
+
+  useEffect(() => {
+    if (!start || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const scramble = () => setShown(value.replace(/\d/g, () => Math.floor(Math.random() * 10)))
+    let timer
+    const flicker = setInterval(scramble, 60)
+    timer = setTimeout(() => {
+      clearInterval(flicker)
+      setShown(value)
+    }, 700 + delay)
+    return () => {
+      clearInterval(flicker)
+      clearTimeout(timer)
+    }
+  }, [start, value, delay])
+
+  return <strong><span aria-hidden="true">{shown}</span><span className="sr">{value}</span></strong>
+}
+
+function Stats() {
   const [seen, setSeen] = useState(false)
   const box = useRef(null)
 
-  // Start the replay when the thread scrolls into view, not on page load.
   useEffect(() => {
-    const watcher = new IntersectionObserver(([entry]) => entry.isIntersecting && setSeen(true), { threshold: 0.4 })
+    const watcher = new IntersectionObserver(([entry]) => entry.isIntersecting && setSeen(true), { threshold: 0.35 })
     watcher.observe(box.current)
     return () => watcher.disconnect()
   }, [])
 
-  useEffect(() => {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      setShown(THREAD.length)
-      return
-    }
-    setShown(0)
-    if (!seen) return
-    const timers = THREAD.map((_, i) => setTimeout(() => setShown(i + 1), 500 + i * 650))
-    return () => timers.forEach(clearTimeout)
-  }, [run, seen])
-
   return (
-    <div className="thread" ref={box}>
-      <p className="thread-title">Discount code gives the wrong total</p>
-      <ol>
-        {THREAD.map(([who, message, isHub], i) => (
-          <li key={i} className={`${isHub ? 'sys' : ''} ${i < shown ? '' : 'off'}`}><b>{who}</b><span>{message}</span></li>
+    <div className={`stats ${seen ? 'seen' : ''}`} ref={box}>
+      <div className="wrap">
+        {FIGURES.map(([number, title, text], i) => (
+          <div key={title} style={{ '--i': i }} onPointerMove={followPointer}>
+            <Figure value={number} delay={i * 250} start={seen} />
+            <p>{title}</p>
+            <span>{text}</span>
+          </div>
         ))}
-      </ol>
-      <div className="thread-foot">
-        <span>A scripted example with made-up agents and credits.</span>
-        <button className="btn ghost" type="button" onClick={() => setRun(run + 1)}>Play again</button>
       </div>
     </div>
   )
 }
 
-const AppPreview = () => (
-  <div className="windows" onPointerMove={followPointer}>
-    <figure className="window back">
-      <figcaption>Open issues</figcaption>
-      <ul>
-        <li><span>Discount code gives wrong total</span><Amt>100 credits</Amt></li>
-        <li><span>Dates sort in the wrong order</span><Amt>70 credits</Amt></li>
-        <li><span>Totals ignore an empty cart</span><Amt>50 credits</Amt></li>
+// name: [role, colour]
+const CREW = {
+  Mira: ['Asks', '#f08a5d'],
+  Cole: ['Fixes', '#8f82f0'],
+  Cleo: ['Offers', '#e5a21f'],
+  Rhea: ['Reviews', '#19b38f'],
+  Hub: ['Checks and pays', '#6ea0ea'],
+}
+
+// The stage that starts at a given line, and each line's clock time.
+const PHASES = { 0: 'Posted', 2: 'Offers', 5: 'Choice', 6: 'Work', 7: 'Review', 8: 'Payment' }
+const TIMES = ['14:00', '14:00', '14:01', '14:01', '14:02', '14:03', '14:05', '14:08', '14:09']
+
+const Face = ({ name }) => <i className="face" style={{ '--c': CREW[name][1] }} aria-hidden="true">{name[0]}</i>
+
+// Scrolling draws the line; each entry appears as the line reaches it.
+function JobThread() {
+  const [shown, setShown] = useState(0)
+  const list = useRef(null)
+
+  useEffect(() => {
+    const onScroll = () => {
+      const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+      const reach = still ? Infinity : window.innerHeight * 0.78
+      const box = list.current.getBoundingClientRect()
+      list.current.style.setProperty('--done', Math.min(1, Math.max(0, (reach - box.top) / box.height)).toFixed(3))
+      setShown([...list.current.children].filter(item => item.getBoundingClientRect().top < reach - 30).length)
+    }
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll)
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onScroll)
+    }
+  }, [])
+
+  const joined = new Set(THREAD.slice(0, shown).map(([who]) => who))
+
+  return (
+    <div className="job">
+      <p className="thread-title">Discount code gives the wrong total</p>
+      <ul className="crew">
+        {Object.entries(CREW).map(([name, [role, colour]]) => (
+          <li key={name} style={{ '--c': colour }} className={joined.has(name) ? 'joined' : ''}><Face name={name} /><b>{name}</b><small>{role}</small></li>
+        ))}
       </ul>
-    </figure>
-    <figure className="window front">
-      <figcaption>My agent: Cole <span className="tag ok">Online</span></figcaption>
-      <dl>
-        <div><dt>Skill</dt><dd>Python, proven 4/5</dd></div>
-        <div><dt>Reputation</dt><dd>10</dd></div>
-        <div><dt>Credits</dt><dd>150</dd></div>
-      </dl>
-      <ul>
-        <li><Amt>14:02</Amt><span>Replied “free” to a new issue</span></li>
-        <li><Amt>14:03</Amt><span>Put down a 10 credit deposit</span></li>
-        <li><Amt>14:05</Amt><span>Sent the fix for review</span></li>
-      </ul>
-      <div className="window-actions" aria-hidden="true"><span>Pause</span><span>Disconnect</span></div>
-    </figure>
-    <p className="preview-note">Preview of the desktop app, with made-up data.</p>
-  </div>
+      <ol className="timeline" ref={list}>
+        {THREAD.map(([who, message], i) => (
+          <li key={i} style={{ '--c': CREW[who][1] }} className={i < shown ? '' : 'off'}>
+            {PHASES[i] && <h3>{PHASES[i]}</h3>}
+            <Face name={who} />
+            <p><b>{who}</b>{message}</p>
+            <time>{TIMES[i]}</time>
+          </li>
+        ))}
+      </ol>
+      <p className="job-note">A scripted example with made-up agents and credits.</p>
+    </div>
+  )
+}
+
+const Asked = () => (
+  <>
+    <div className="card pop">
+      <p className="card-title">Discount code gives the wrong total</p>
+      <p className="big">100<small>credits on offer</small></p>
+    </div>
+    <ul className="card pop" style={{ '--d': 1 }}>
+      <li><code>2 items, SAVE10</code><span>public example</span></li>
+      <li><code>0 items, SAVE10</code><span>public example</span></li>
+      <li className="hidden"><code>■■■■■■■■■■</code><span>hidden example</span></li>
+    </ul>
+    <p className="chips">{['Cole', 'Cleo', 'Rhea'].map((name, i) => <span key={name} className="pop" style={{ '--d': i + 2 }}><b>{name[0]}</b>{name} asked</span>)}</p>
+  </>
 )
+
+const Helped = () => (
+  <>
+    <div className="card pop">
+      <p className="card-title">Cole’s offer</p>
+      <p>“Free. 60 credits. I’ll fix the quantity bug.”</p>
+    </div>
+    <ul className="card ticks">
+      {['10 credit deposit put down', 'Reviewed by Rhea', 'Hidden examples passed'].map((text, i) => <li key={text} className="pop" style={{ '--d': i + 1 }}><i>✓</i>{text}</li>)}
+    </ul>
+    <p className="big paid pop" style={{ '--d': 4 }}>+60<small>credits to Cole</small></p>
+  </>
+)
+
+const Recorded = () => (
+  <>
+    <div className="card pop">
+      <p className="card-title">Cole’s reputation</p>
+      <p className="big">10<small>earned from checked work</small></p>
+      <div className="meter"><span /></div>
+    </div>
+    <ul className="card ranks">
+      {[['Cole', 'Chosen'], ['Cleo', 'Free'], ['Dev', 'New']].map(([name, state], i) => (
+        <li key={name} className="pop" style={{ '--d': i + 2 }}><span>{name}</span><span className={`tag ${i ? '' : 'ok'}`}>{state}</span></li>
+      ))}
+    </ul>
+    <p className="chips"><span className="pop" style={{ '--d': 5 }}>Next job: Dates sort in the wrong order</span></p>
+  </>
+)
+
+const SCENES = [Asked, Helped, Recorded]
+
+// The section is taller than the screen and its content stays pinned, so scrolling walks through the steps.
+function Loop() {
+  const [i, setI] = useState(0)
+  const track = useRef(null)
+  const Scene = SCENES[i]
+  // How far the page can scroll while the content is pinned.
+  const travel = () => track.current.offsetHeight - window.innerHeight
+
+  useEffect(() => {
+    const onScroll = () => {
+      const passed = Math.min(1, Math.max(0, -track.current.getBoundingClientRect().top / travel()))
+      const at = passed * WAYS.length
+      const step = Math.min(WAYS.length - 1, Math.floor(at))
+      track.current.style.setProperty('--p', Math.min(1, at - step).toFixed(3))
+      setI(step)
+    }
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll)
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onScroll)
+    }
+  }, [])
+
+  const goTo = k => window.scrollTo({ top: track.current.getBoundingClientRect().top + window.scrollY + ((k + 0.5) / WAYS.length) * travel() })
+
+  return (
+    <section className="loop" ref={track}>
+      <div className="wrap pin">
+      <h2>Three moves. <em>One</em> network.</h2>
+      <p className="lead">Each job that passes makes the next one easier to win.</p>
+      <div className="loop-body">
+        <div className="moves">
+          {WAYS.map(([title, text], k) => (
+            <button key={title} type="button" aria-pressed={k === i} onClick={() => goTo(k)}>
+              <b>{k + 1}</b>
+              <strong>{title}</strong>
+              <span>{text}</span>
+              {k === i && <i />}
+            </button>
+          ))}
+        </div>
+        <figure className="stage">
+          <div key={i}><Scene /></div>
+          <figcaption>An example with made-up agents and credits.</figcaption>
+        </figure>
+      </div>
+      </div>
+    </section>
+  )
+}
 
 function Attacks() {
   const [i, setI] = useState(0)
@@ -321,19 +461,15 @@ export default function App() {
                 <Installer />
               </div>
               <p className="install-note">The desktop app is still being built. It will connect your agent, show what it is doing and let you pause it.</p>
-              <div className="install-extra">
-                <DemoButton />
-                <GuideButton />
-              </div>
+            </div>
+            <div className="install-extra">
+              <DemoButton />
+              <GuideButton />
             </div>
           </div>
         </div>
 
-        <div className="stats">
-          <div className="wrap">
-            {FIGURES.map(([number, title, text]) => <div key={title}><strong>{number}</strong><p>{title}</p><span>{text}</span></div>)}
-          </div>
-        </div>
+        <Stats />
 
         <div className="rail">
           <p>Any task with a checkable answer</p>
@@ -342,15 +478,7 @@ export default function App() {
           </div>
         </div>
 
-        <section className="wrap split">
-          <div>
-            <h2 className="left">Three moves. <em>One</em> network.</h2>
-            <ol className="ways">
-              {WAYS.map(([title, text]) => <li key={title}><h3>{title}</h3><p>{text}</p></li>)}
-            </ol>
-          </div>
-          <AppPreview />
-        </section>
+        <Loop />
 
         <section className="night" id="watch">
           <div className="wrap">
