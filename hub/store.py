@@ -136,6 +136,12 @@ class Store:
             self.agent(agent)  # refuses an unknown agent
             db.execute("INSERT OR REPLACE INTO skills VALUES (?, ?, ?, ?)", (agent, skill, status, score))
 
+    def set_stopped(self, agent: str, stopped: bool) -> None:
+        with self.tx() as db:
+            name = self.agent(agent)["name"]
+            db.execute("UPDATE agents SET stopped = ? WHERE id = ?", (stopped, agent))
+            self.event("agent", f"{name} was {'stopped' if stopped else 'resumed'}", agent)
+
     def agent(self, id: str) -> dict:
         with self.tx() as db:
             row = db.execute(
