@@ -55,6 +55,14 @@ def main(name: str, attack) -> int:
     return 0
 
 
+def result(checks: Checks, succeeded: bool, expected: str = "blocked", since: int = 0) -> str:
+    """The word to print after RESULT. The expected word only counts if every value from `since` on matched:
+    an attack that failed for some other reason, such as a check timing out, was not stopped by the defence."""
+    if succeeded:
+        return "got through"
+    return "unclear, see below" if checks.wrong[since:] else expected
+
+
 def show(heading: str, *lines: str) -> None:
     print(heading, flush=True)
     for line in lines:

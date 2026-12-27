@@ -52,7 +52,8 @@ class LocalHub:
         deadline = time.monotonic() + 30
         while True:
             if self.process.poll() is not None or time.monotonic() > deadline:
-                raise RuntimeError("The hub did not start; its error is printed above")
+                where = f"in {self.output.name}" if self.output else "printed above"
+                raise RuntimeError(f"The hub did not start; its error is {where}")
             try:
                 self._request("GET", "/state")
                 break

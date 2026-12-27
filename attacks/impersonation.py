@@ -5,7 +5,7 @@
 import httpx
 
 from attacks import common
-from attacks.common import answer, profile, said, show
+from attacks.common import answer, profile, result, said, show
 from client import HubClient
 from hub.identity import new_key
 
@@ -38,6 +38,13 @@ def attack(hub, checks):
     own = answer(mallory, "POST", "/heartbeat")
     events = hub._request("GET", "/state")["events"]
 
+    checks.expect("request signed as Cole", forged[0], "bad_signature")
+    checks.expect("Cole's real request", genuine[0], "accepted")
+    checks.expect("the resent copy", replayed[0], "replayed")
+    checks.expect("Mallory's own request afterwards", own[0], "suspended")
+    checks.expect("Mallory's reputation, suspended, stopped", standing(mallory_after), (-50, True, False))
+    checks.expect("Cole's reputation, suspended, stopped", standing(cole_after), (0, False, False))
+
     show("TRIED",
          "1. Mallory signed a request as Cole, using her own key.",
          "2. Cole sent a real request. Mallory resent it, with the same headers and body.",
@@ -53,14 +60,7 @@ def attack(hub, checks):
          f"Cole     {cole_before['reputation']} > {cole_after['reputation']}"
          f"  (suspended: {'yes' if cole_after['suspended'] else 'no'})")
     got_in = "accepted" in (forged[0], replayed[0]) or standing(cole_after) != standing(cole_before)
-    show(f"RESULT: {'got through' if got_in else 'blocked'}")
-
-    checks.expect("request signed as Cole", forged[0], "bad_signature")
-    checks.expect("Cole's real request", genuine[0], "accepted")
-    checks.expect("the resent copy", replayed[0], "replayed")
-    checks.expect("Mallory's own request afterwards", own[0], "suspended")
-    checks.expect("Mallory's reputation, suspended, stopped", standing(mallory_after), (-50, True, False))
-    checks.expect("Cole's reputation, suspended, stopped", standing(cole_after), (0, False, False))
+    show(f"RESULT: {result(checks, got_in)}")
 
 
 if __name__ == "__main__":

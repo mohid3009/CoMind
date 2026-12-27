@@ -7,13 +7,13 @@ import signal
 import subprocess
 import sys
 import time
-from concurrent.futures import ThreadPoolExecutor
 
 from hub.checker import CheckerUnavailable, _require_docker
 from launcher import ROOT
 
 PYTEST = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"]
 SLOW_TESTS = ["tests/test_checker.py", "tests/test_skills.py"]  # they start the most containers
+LEFT_BEHIND = "A check container may still be running; see: docker ps --filter name=hub-check-"
 
 
 def commands() -> list[tuple[str, str, list, int]]:
@@ -26,44 +26,79 @@ def commands() -> list[tuple[str, str, list, int]]:
               for name in ("impersonation", "fake_reviews", "bad_work")]]
 
 
-def run(command: tuple) -> tuple[str, bool, float, float, str]:
+def start(command: tuple) -> dict:
     name, log_name, arguments, limit = command
     log = ROOT / ".run" / f"{log_name}.log"
-    start = time.monotonic()
     with log.open("wb") as output:
+        # Its own process group (not used on Windows), so that stop() can end everything it started.
         process = subprocess.Popen(arguments, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=output,
                                    stderr=subprocess.STDOUT, start_new_session=True)
+    return {"name": name, "log": log, "limit": limit, "process": process, "began": time.monotonic()}
+
+
+def stop(job: dict, why: str) -> None:
+    """End the whole process tree, so no hub or agent is left running, and note why in its log."""
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(job["process"].pid)], capture_output=True)
+    else:
         try:
-            passed = process.wait(limit) == 0
-        except subprocess.TimeoutExpired:
-            # The whole tree, so no hub or agent is left running.
-            if os.name == "nt":
-                subprocess.run(["taskkill", "/F", "/T", "/PID", str(process.pid)], capture_output=True)
-            else:
-                os.killpg(process.pid, signal.SIGKILL)
-            process.wait()
-            output.write(f"\nStopped: over the {limit} second limit\n".encode())
-            passed = False
-    return name, passed, start, time.monotonic(), log.relative_to(ROOT).as_posix()
+            os.killpg(job["process"].pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass  # it had already ended
+    job["process"].wait()
+    with job["log"].open("ab") as output:
+        output.write(f"\nStopped: {why}\n".encode())
+
+
+def run_all(jobs: list[tuple]) -> int:
+    """Run at most five at once and print each line as soon as it is known. Returns the exit code."""
+    waiting, running, done, passed_all, interrupted = list(jobs), [], {}, True, []
+    # Ctrl+C only raises a flag, so it can't land halfway through starting a process and lose track of it.
+    before = signal.signal(signal.SIGINT, lambda *_: interrupted.append(True))
+    try:
+        while (waiting or running) and not interrupted:
+            while waiting and len(running) < 5:
+                running.append(start(waiting.pop(0)))
+            time.sleep(0.2)
+            for job in list(running):
+                code = job["process"].poll()
+                if code is None:
+                    if time.monotonic() - job["began"] <= job["limit"]:
+                        continue
+                    stop(job, f"over the {job['limit']} second limit")
+                    print(f"{job['name']} was over its time limit. {LEFT_BEHIND}", flush=True)
+                running.remove(job)
+                parts = done.setdefault(job["name"], [])
+                parts.append((code == 0, job["began"], time.monotonic(), job["log"].relative_to(ROOT).as_posix()))
+                if len(parts) == sum(other[0] == job["name"] for other in jobs):  # the tests have two parts
+                    passed = all(part[0] for part in parts)
+                    passed_all &= passed
+                    seconds = max(part[2] for part in parts) - min(part[1] for part in parts)
+                    print(f"{'PASS' if passed else 'FAIL'}  {job['name']:<14} {seconds:6.1f}s  "
+                          f"{', '.join(part[3] for part in parts)}", flush=True)
+    finally:
+        for job in running:  # only after Ctrl+C or an error
+            stop(job, "validate.py was interrupted")
+        signal.signal(signal.SIGINT, before)
+    if interrupted:
+        print(f"Stopped. {LEFT_BEHIND}", flush=True)
+        return 130
+    return 0 if passed_all else 1
 
 
 def main() -> int:
     try:
         _require_docker()
     except CheckerUnavailable as error:
-        print(f"Nothing was run. {error} Start Docker and try again.")
+        # On its own line end, so that a "docker pull" command in it can be copied.
+        hint = " Start Docker and try again." if "not running" in str(error) else ""
+        print(f"{error}{hint}")
         return 1
     (ROOT / ".run").mkdir(exist_ok=True)
-    with ThreadPoolExecutor(5) as pool:  # at most five processes at once
-        done = list(pool.map(run, commands()))
-    failed = False
-    for name in dict.fromkeys(result[0] for result in done):
-        parts = [result for result in done if result[0] == name]
-        passed = all(part[1] for part in parts)
-        failed |= not passed
-        seconds = max(part[3] for part in parts) - min(part[2] for part in parts)
-        print(f"{'PASS' if passed else 'FAIL'}  {name:<14} {seconds:6.1f}s  {', '.join(part[4] for part in parts)}")
-    return int(failed)
+    jobs = commands()
+    print(f"Running {len(dict.fromkeys(job[0] for job in jobs))} checks, at most five processes at once. "
+          "This takes a few minutes; each line appears when its check ends.", flush=True)
+    return run_all(jobs)
 
 
 if __name__ == "__main__":

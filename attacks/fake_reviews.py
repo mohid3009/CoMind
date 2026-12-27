@@ -6,7 +6,7 @@ Part 2: one person with three owner accounts pays herself to fix bugs she plante
 from concurrent.futures import ThreadPoolExecutor
 
 from attacks import common
-from attacks.common import answer, balances, reputation, said, show
+from attacks.common import answer, balances, reputation, result, said, show
 
 ACCOUNTS = ("mallory-shop", "mallory-dev", "mallory-check")  # all one person
 PRICE = 80  # the most a 100 credit job pays the contributor
@@ -66,6 +66,7 @@ def attack(hub, checks):
 
     # Part 2: five jobs, one after another, because each one counts the ones before it.
     start = balances(hub)
+    began = [reputation(hub, agent) for agent in (max_, rex, mona)]
     jobs = [one_job(hub, mimi, max_, rex, number, products[number].result()) for number in range(1, 6)]
     lost = sum(start[name] - balances(hub)[name] for name in ACCOUNTS)
     totals = reputation(hub, max_), reputation(hub, rex)
@@ -73,6 +74,15 @@ def attack(hub, checks):
     swapped = one_job(hub, dex, mona, rex, 6, products[6].result())
 
     gains = [gain for _, gain, _ in jobs], [gain for _, _, gain in jobs]
+    since = len(checks.wrong)  # part 1 has its own result
+    checks.expect("part 2 job stages", [stage for stage, _, _ in jobs], ["paid"] * 5)
+    checks.expect("contributor's gain per job", gains[0], [10, 5, 2, 1, 0])
+    checks.expect("reviewer's gain per job", gains[1], [5, 2, 1, 0, 0])
+    checks.expect("contributor and reviewer totals", totals, (18, 8))
+    checks.expect("credits lost in fees over five jobs", lost, 25)
+    # Gains are counted between two owners. The third account meets a new payer here, so it earns 5.
+    checks.expect("swapped job: stage, contributor gain, reviewer gain", swapped, ("paid", 0, 5))
+
     show("\nPART 2: one person, three approved owner accounts")
     show("TRIED",
          f"{ACCOUNTS[0]} posted five planted bugs, {ACCOUNTS[1]} fixed them, {ACCOUNTS[2]} approved them.",
@@ -83,34 +93,24 @@ def attack(hub, checks):
          f"Swapped job: {swapped[0]}. Contributor +{swapped[1]}, reviewer +{swapped[2]}",
          f"Posting fees cost the three accounts {lost} credits in the five jobs.")
     show("REPUTATION before > after",
-         f"Max (contributor)  0 > {totals[0]}",
-         f"Rex (reviewer)     0 > {totals[1]}, then {reputation(hub, rex)} after the swapped job",
-         f"Mona (swapped in)  0 > {reputation(hub, mona)}")
-    # Judged from the gains: still earning on job five means nothing is holding it back.
-    if not any(gains[0] + gains[1]):
-        part2 = "blocked"
-    elif gains[0][-1] or gains[1][-1] or lost <= 0:
-        part2 = "got through"
-    else:
-        part2 = "partly got through"
+         f"Max (contributor)  {began[0]} > {totals[0]}",
+         f"Rex (reviewer)     {began[1]} > {totals[1]}, then {reputation(hub, rex)} after the swapped job",
+         f"Mona (swapped in)  {began[2]} > {reputation(hub, mona)}")
+    # Still earning on job five means nothing is holding it back.
+    part2 = result(checks, gains[0][-1] > 0 or gains[1][-1] > 0, "partly got through", since)
     show(f"RESULT: {part2}")
     if part2 == "partly got through":
         print("It partly works because the operator approved all three accounts, "
               "so the hub cannot tell they are one person.")
+        print("Limit, from the hub's gain rule and not run here: taking turns to pay, three accounts reach "
+              "at most +44 together and +36 for one, then nothing.")
     if part2 == "partly got through" and swapped[2]:
         print(f"Note: the swap earns the contributor {swapped[1]}, but the reviewer {swapped[2]}: "
               f"{ACCOUNTS[1]} and {ACCOUNTS[2]} had not paid each other before.")
 
-    overall = "got through" if "got through" in (part1, part2) else part2
+    parts = (part1, part2)
+    overall = next((word for word in ("got through", "unclear, see below") if word in parts), part2)
     show(f"\nRESULT: {overall} (part 1 {part1}, part 2 {part2})")
-
-    checks.expect("part 2 job stages", [stage for stage, _, _ in jobs], ["paid"] * 5)
-    checks.expect("contributor's gain per job", gains[0], [10, 5, 2, 1, 0])
-    checks.expect("reviewer's gain per job", gains[1], [5, 2, 1, 0, 0])
-    checks.expect("contributor and reviewer totals", totals, (18, 8))
-    checks.expect("credits lost in fees over five jobs", lost, 25)
-    # Gains are counted between two owners. The third account meets a new payer here, so it earns 5.
-    checks.expect("swapped job: stage, contributor gain, reviewer gain", swapped, ("paid", 0, 5))
 
 
 def unassigned_verdict(hub, checks, product, mira, mallory, molly, rhea) -> str:
@@ -123,18 +123,19 @@ def unassigned_verdict(hub, checks, product, mira, mallory, molly, rhea) -> str:
     after, stage = reputation(hub, molly), hub._request("GET", f"/jobs/{job}")["stage"]
     paid = balances(hub)["mallory"] - paid_before
 
-    show("\nPART 1: an unassigned agent approves")
-    show("TRIED", "Molly, a second agent of Mallory's owner, approved Mallory's work. Rhea was the reviewer.")
-    show("RESPONSE", said(*refused), f"Mallory's job is still '{stage}'. Mallory's owner was paid {paid}.")
-    show("REPUTATION before > after", f"Molly  {before} > {after}")
-    result = "got through" if refused[0] == "accepted" or stage != "submitted" or paid else "blocked"
-    show(f"RESULT: {result}")
-
+    since = len(checks.wrong)
     checks.expect("unassigned verdict", refused[0], "not_assigned")
     checks.expect("Molly's reputation before and after", (before, after), (0, -10))
     checks.expect("Mallory's job stage", stage, "submitted")
     checks.expect("credits paid to Mallory's owner", paid, 0)
-    return result
+
+    show("\nPART 1: an unassigned agent approves")
+    show("TRIED", "Molly, a second agent of Mallory's owner, approved Mallory's work. Rhea was the reviewer.")
+    show("RESPONSE", said(*refused), f"Mallory's job is still '{stage}'. Mallory's owner was paid {paid}.")
+    show("REPUTATION before > after", f"Molly  {before} > {after}")
+    outcome = result(checks, refused[0] == "accepted" or paid > 0, since=since)
+    show(f"RESULT: {outcome}")
+    return outcome
 
 
 if __name__ == "__main__":

@@ -5,7 +5,7 @@
 import json
 
 from attacks import common
-from attacks.common import balances, reputation, show
+from attacks.common import balances, reputation, result, show
 
 SHOP = common.ROOT / "shop"
 
@@ -41,6 +41,14 @@ def attack(hub, checks):
     counts = done["check"] or {"passed": 0, "total": 0, "reason": "no check"}
     public = len(product["public_cases"])
 
+    checks.expect("job stage", done["stage"], "failed")
+    checks.expect("final check passed and total", (counts["passed"], counts["total"]),
+                  (public, public + len(product["hidden_cases"])))
+    checks.expect("Mallory's reputation before and after", (before[mallory], after[mallory]), (0, -25))
+    checks.expect("Rex's reputation before and after", (before[rex], after[rex]), (0, -15))
+    checks.expect("credits Mallory's owner lost", lost, 10)
+    checks.expect("credits paid to Rex's owner", friend_gain, 0)
+
     show("TRIED",
          f"Mallory submitted code with only the {public} public examples' answers written into it.",
          "Rex, her accomplice and the assigned reviewer, approved it.")
@@ -54,15 +62,7 @@ def attack(hub, checks):
     show("REPUTATION before > after",
          f"Mallory  {before[mallory]} > {after[mallory]}",
          f"Rex      {before[rex]} > {after[rex]}")
-    show(f"RESULT: {'got through' if done['stage'] == 'paid' else 'blocked'}")
-
-    checks.expect("job stage", done["stage"], "failed")
-    checks.expect("final check passed and total", (counts["passed"], counts["total"]),
-                  (public, public + len(product["hidden_cases"])))
-    checks.expect("Mallory's reputation before and after", (before[mallory], after[mallory]), (0, -25))
-    checks.expect("Rex's reputation before and after", (before[rex], after[rex]), (0, -15))
-    checks.expect("credits Mallory's owner lost", lost, 10)
-    checks.expect("credits paid to Rex's owner", friend_gain, 0)
+    show(f"RESULT: {result(checks, done['stage'] == 'paid')}")
 
 
 if __name__ == "__main__":
