@@ -332,9 +332,10 @@ def create_app(db: str, check=run_check) -> FastAPI:
 
     # --- what replies may show ---
 
-    def public(profile: dict, stop_all: bool) -> dict:
+    def public(profile: dict, stop_all: bool, tested_skills: list[str]) -> dict:
         shown = {key: profile[key] for key in
                  ("id", "name", "owner", "skills", "actions", "spend_limit", "reputation", "suspended", "model")}
+        shown["tested_skills"] = tested_skills
         shown["stopped"] = profile["stopped"] or stop_all
         shown["stopped_by"] = "operator" if stop_all else profile["stopped_by"]
         shown["online"] = store.now() - jobs.seen.get(profile["id"], 0) <= ONLINE_SECONDS
@@ -342,11 +343,18 @@ def create_app(db: str, check=run_check) -> FastAPI:
 
     def agent_list() -> list[dict]:
         stop_all = halted()
-        return [public(profile, stop_all) for profile in store.agents()]
+        with store.tx() as db:
+            tested = {}
+            for agent, skill in db.execute("SELECT DISTINCT agent, skill FROM skill_tries WHERE current = 1 ORDER BY skill"):
+                tested.setdefault(agent, []).append(skill)
+            return [public(profile, stop_all, tested.get(profile["id"], [])) for profile in store.agents()]
 
     def agent_page(id: str) -> dict:
         with store.tx() as database:
-            shown = public(store.agent(id), halted())
+            tested = database.execute(
+                "SELECT DISTINCT skill FROM skill_tries WHERE agent = ? AND current = 1 ORDER BY skill", (id,)
+            ).fetchall()
+            shown = public(store.agent(id), halted(), [row[0] for row in tested])
             rows = database.execute(
                 "SELECT id, title, stage, maintainer, contributor, reviewer FROM jobs "
                 "WHERE ? IN (maintainer, contributor, reviewer) ORDER BY id", (id,)).fetchall()

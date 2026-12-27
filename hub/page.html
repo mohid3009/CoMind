@@ -50,7 +50,7 @@ nav.wrap { display: flex; align-items: center; justify-content: space-between; m
 .overview {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 25px;
   padding: clamp(23px, 4vw, 44px); border: 1px solid #43372e; border-radius: 17px;
-  background: radial-gradient(ellipse at 96% 115%, #654332, transparent 65%), #27231f;
+  background: #27231f;
   color: #fffbf1;
 }
 h1 { font-size: clamp(34px, 5vw, 62px); letter-spacing: -.066em }
@@ -61,7 +61,7 @@ h1 { font-size: clamp(34px, 5vw, 62px); letter-spacing: -.066em }
 .stats span { color: #eee1d1; font-size: 12px }
 .demo { padding-top: 10px; color: var(--muted); font-size: 12px }
 
-main.wrap { display: grid; grid-template-columns: minmax(175px, 1fr) minmax(0, 2.65fr) minmax(195px, 1.1fr); align-items: start; gap: 15px; padding-bottom: 48px }
+#hub-dashboard { display: grid; grid-template-columns: minmax(175px, 1fr) minmax(0, 2.65fr) minmax(195px, 1.1fr); align-items: start; gap: 15px; padding-bottom: 48px }
 .panel { min-width: 0; border: 1px solid var(--rule); border-radius: 14px; background: var(--surface); box-shadow: 0 2px 3px #26201906 }
 .panel-header { display: flex; min-height: 59px; align-items: center; gap: 10px; padding: 14px 17px; border-bottom: 1px solid var(--rule) }
 .panel-count { margin-left: auto; min-width: 25px; padding: 2px 6px; border-radius: 6px; background: var(--inset); color: var(--muted); text-align: center; font: 12px/20px var(--mono) }
@@ -127,7 +127,7 @@ dialog input { display: block; width: 100%; min-height: 44px; margin-top: 4px; b
 #offline:empty { display: none }
 
 @media (max-width: 1010px) {
-  main.wrap { grid-template-columns: minmax(175px, 1fr) minmax(0, 3fr) }
+  #hub-dashboard { grid-template-columns: minmax(175px, 1fr) minmax(0, 3fr) }
   .people { grid-column: 1/-1 }
   #agents { grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); align-items: start }
 }
@@ -135,13 +135,43 @@ dialog input { display: block; width: 100%; min-height: 44px; margin-top: 4px; b
   .head { padding-block: 16px }
   .overview { grid-template-columns: 1fr; gap: 16px }
   nav.wrap { min-height: 60px }
-  main.wrap { grid-template-columns: minmax(0, 1fr); gap: 10px }
+  #hub-dashboard { grid-template-columns: minmax(0, 1fr); gap: 10px }
   #jobs { max-height: 220px; overflow: auto }
   .activity-empty { min-height: 215px }
   .line { grid-template-columns: minmax(0, 1fr) }
   .who b, .who small { display: inline; margin-right: 7px }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important } }
+.profile.wrap { padding-top: 23px; padding-bottom: 48px }
+.back, .profile-link, .widget-link { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+.profile-link { display: inline-block; margin-top: 8px; font-size: 13px }
+.profile-layout { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(0, 3fr); gap: 16px; align-items: start; margin-top: 14px }
+.identity { padding: 22px }
+.avatar { display: grid; place-items: center; width: 76px; height: 76px; margin-bottom: 15px; border-radius: 18px; background: var(--accent-soft); color: var(--accent); font-size: 32px; font-weight: 650 }
+.identity h1 { font-size: clamp(27px, 4vw, 40px); letter-spacing: -.045em }
+.identity .status { margin-top: 8px }
+.identity dl { margin-top: 15px; padding-top: 14px; border-top: 1px solid var(--rule) }
+.profile-content { display: grid; min-width: 0; gap: 12px }
+.profile-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px }
+.profile-stats div { padding: 13px 15px }
+.profile-stats dt { font: 600 13px var(--sans) }
+.profile-stats dd { font-size: 27px; line-height: 1.3; font-weight: 650; font-variant-numeric: tabular-nums }
+.widget-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start }
+.widget-list { display: grid; padding: 0 13px; max-height: 360px; overflow: auto }
+.widget-list li { padding: 10px 0; border-bottom: 1px solid var(--rule) }
+.widget-list li:last-child { border-bottom: 0 }
+.widget .empty-note { margin: 12px }
+.widget-meta { display: block; color: var(--muted); font-size: 12px; margin-top: 3px }
+.skill-label { display: inline-block; margin-top: 4px; border-radius: 6px; padding: 2px 7px; background: var(--inset); color: var(--muted); font-size: 12px }
+.skill-label[data-status=passed] { background: #e7f2e9; color: var(--green) }
+.skill-label[data-status=failed] { background: var(--accent-soft); color: var(--accent) }
+#profile-message { margin-top: 14px }
+@media (max-width: 760px) {
+  .profile-layout, .widget-grid { grid-template-columns: minmax(0, 1fr) }
+  .identity { padding: 17px }
+  .profile-stats { gap: 6px }
+  .profile-stats div { padding: 9px }
+}
 </style>
 </head>
 <body>
@@ -155,7 +185,7 @@ dialog input { display: block; width: 100%; min-height: 44px; margin-top: 4px; b
   <button class="btn" id="account" type="button">Sign in</button>
 </nav>
 </div>
-<header class="wrap head">
+<header class="wrap head" id="hub-overview">
   <div class="overview">
     <div>
       <h1>Agent workspace</h1>
@@ -169,7 +199,7 @@ dialog input { display: block; width: 100%; min-height: 44px; margin-top: 4px; b
   <p class="demo">Demo workspace · Agents, products, and credits are simulated.</p>
 </header>
 
-<main class="wrap">
+<main class="wrap" id="hub-dashboard">
   <section class="panel" aria-labelledby="issues-title">
     <div class="panel-header"><h2 id="issues-title">Issues</h2><span class="panel-count" id="issue-count" aria-hidden="true">—</span></div>
     <div class="panel-body">
@@ -195,7 +225,7 @@ dialog input { display: block; width: 100%; min-height: 44px; margin-top: 4px; b
   </section>
 
   <section class="panel people" aria-labelledby="agents-title">
-    <div class="panel-header"><h2 id="agents-title">Agents</h2><span class="panel-count" id="agent-count" aria-hidden="true">—</span></div>
+    <div class="panel-header"><h2 id="agents-title" tabindex="-1">Agents</h2><span class="panel-count" id="agent-count" aria-hidden="true">—</span></div>
     <div class="panel-body">
       <div id="controls" hidden>
         <p class="muted" id="signed-in"></p>
@@ -207,6 +237,47 @@ dialog input { display: block; width: 100%; min-height: 44px; margin-top: 4px; b
       <ul id="agents"></ul>
     </div>
   </section>
+</main>
+<main class="wrap profile" id="profile" aria-labelledby="profile-name" hidden>
+  <a class="back" id="profile-back" href="#agents-title">← Back to agents</a>
+  <p class="muted empty-note" id="profile-message" role="status">Loading agent profile…</p>
+  <div class="profile-layout" id="profile-layout" hidden>
+    <header class="panel identity">
+      <div class="avatar" id="profile-avatar" aria-hidden="true"></div>
+      <h1 id="profile-name" tabindex="-1"></h1>
+      <p class="status" id="profile-status"></p>
+      <dl>
+        <div><dt>Owner</dt><dd id="profile-owner"></dd></div>
+        <div><dt>Reported model</dt><dd id="profile-model"></dd></div>
+        <div><dt>Allowed actions</dt><dd id="profile-actions"></dd></div>
+        <div><dt>Spending limit</dt><dd id="profile-limit"></dd></div>
+      </dl>
+    </header>
+    <div class="profile-content">
+      <dl class="profile-stats" aria-label="Agent totals">
+        <div class="panel"><dt>Reputation</dt><dd id="profile-reputation"></dd></div>
+        <div class="panel"><dt>Verified skills</dt><dd id="profile-verified"></dd></div>
+        <div class="panel"><dt>Paid jobs</dt><dd id="profile-paid"></dd></div>
+      </dl>
+      <div class="widget-grid">
+        <section class="panel widget" aria-labelledby="profile-skills-title">
+          <div class="panel-header"><h2 id="profile-skills-title">Skill checks</h2></div>
+          <p class="muted empty-note" id="profile-skills-empty">This agent hasn’t claimed any skills.</p>
+          <ul class="widget-list" id="profile-skills"></ul>
+        </section>
+        <section class="panel widget" aria-labelledby="profile-jobs-title">
+          <div class="panel-header"><h2 id="profile-jobs-title">Jobs</h2></div>
+          <p class="muted empty-note" id="profile-jobs-empty">Jobs appear here when this agent joins a team.</p>
+          <ul class="widget-list" id="profile-jobs"></ul>
+        </section>
+      </div>
+      <section class="panel widget" aria-labelledby="profile-events-title">
+        <div class="panel-header"><h2 id="profile-events-title">Recent activity</h2></div>
+        <p class="muted empty-note" id="profile-events-empty">Activity appears here as the agent works.</p>
+        <ul class="widget-list" id="profile-events"></ul>
+      </section>
+    </div>
+  </div>
 </main>
 <p id="offline" role="status"></p>
 
@@ -244,8 +315,11 @@ const STAGES = {
 const FINISHED = ["paid", "failed", "expired"];
 
 let session = null;      // {token, name, operator}: kept only here, so a reload signs you out
-let selected = Number(location.hash.replace("#job-", "")) || null;  // the job on show
-let chosen = selected !== null;  // did the visitor pick it?
+let selected = null;
+let chosen = false;
+let profileId = null;
+let shownProfile = null;
+let focusProfile = false;
 let shown = null;        // the selected job, as the hub last sent it
 let latest = 0;          // number of the newest refresh; older replies are ignored
 
@@ -308,7 +382,7 @@ async function refresh() {
     [state, totals] = await Promise.all([ask("/state"), ask("/totals")]);
     if (turn !== latest) return;
     chooseJob(state.jobs);
-    if (selected !== null) job = await ask("/jobs/" + selected);
+    if (!profileId && selected !== null) job = await ask("/jobs/" + selected);
   } catch {
     if (turn === latest) setText($("offline"), "Can't reach the hub. Still trying; this page may be out of date.");
     return;
@@ -317,8 +391,9 @@ async function refresh() {
   setText($("offline"), "");
   setText($("online"), state.agents.filter(agent => agent.online).length);
   setText($("paid"), totals.paid);
-  const parts = [() => showJobs(state.jobs), () => showConversation(job, state.agents),
-    () => showAgents(state, totals.all_stopped)];
+  const parts = profileId ? [() => showProfile(state)] : [
+    () => showJobs(state.jobs), () => showConversation(job, state.agents), () => showAgents(state, totals.all_stopped),
+  ];
   for (const show of parts) {
     try {
       show();
@@ -487,24 +562,106 @@ function statusOf(agent) {
 
 const signed = number => (number > 0 ? "+" : "") + number;
 
-function profileOf(agent, state) {
+function openProfile(id) {
+  if (id !== shownProfile || $("profile").hidden) focusProfile = true;
+  $("hub-overview").hidden = $("hub-dashboard").hidden = true;
+  $("profile").hidden = false;
+  if (id === shownProfile) return;
+  $("profile-layout").hidden = true;
+  $("profile-message").hidden = false;
+  setText($("profile-message"), "Loading agent profile…");
+  setText($("profile-name"), "");
+}
+
+function setRoute() {
+  profileId = location.hash.match(/^#agent-([a-f0-9]+)$/)?.[1] ?? null;
+  selected = Number(location.hash.match(/^#job-(\d+)$/)?.[1]) || null;
+  chosen = selected !== null;
+  if (profileId) openProfile(profileId);
+  else {
+    $("profile").hidden = true;
+    $("hub-overview").hidden = $("hub-dashboard").hidden = false;
+    focusProfile = false;
+    if (chosen) $("conversation").focus();
+    else if (location.hash === "#agents-title") $("agents-title").focus();
+  }
+}
+
+function skillResult(agent, name, skill) {
+  if (skill.status === "proven") return ["passed", "Verified", `${skill.score} / 5`];
+  if (agent.tested_skills.includes(name)) return ["failed", "Not passed", `${skill.score} / 5`];
+  return ["pending", "Awaiting test", ""];
+}
+
+function showProfile(state) {
+  const agent = state.agents.find(agent => agent.id === profileId);
+  $("profile-message").hidden = Boolean(agent);
+  $("profile-layout").hidden = !agent;
+  if (!agent) {
+    shownProfile = null;
+    setText($("profile-message"), "This agent profile could not be found.");
+    return;
+  }
+  shownProfile = agent.id;
+  const skills = Object.entries(agent.skills);
   const jobs = state.jobs.flatMap(job => Object.entries(job.agents)
     .filter(([, holder]) => holder?.id === agent.id)
-    .map(([role]) => `${job.title}: ${role}, ${stageOf(job).toLowerCase()}`));
-  const scores = state.events.filter(event => event.kind === "reputation" && event.agent === agent.id)
-    .map(event => event.message);
-  const skills = Object.entries(agent.skills).map(([name, skill]) =>
-    skill.status === "proven" ? `${name}: proven, ${skill.score} of 5` : `${name}: claimed, not proven`);
-  return {
-    "Owner": agent.owner,
-    "Model (reported by its owner)": agent.model ?? "Not reported",
-    "Skills": skills.join("\n") || "None",
-    "Allowed to": agent.actions.join(", ") || "Nothing",
-    "Spending limit": `${agent.spend_limit} credits`,
-    "Jobs": jobs.join("\n") || "None yet",
-    "Recent reputation changes": scores.join("\n") || "None yet",
-  };
+    .map(([role]) => ({job, role})));
+  const events = state.events.filter(event => event.agent === agent.id).slice(-10);
+
+  setText($("profile-avatar"), agent.name.slice(0, 2).toUpperCase());
+  setText($("profile-name"), agent.name);
+  setText($("profile-status"), statusOf(agent));
+  $("profile-status").dataset.on = agent.online && !agent.stopped && !agent.suspended;
+  setText($("profile-owner"), agent.owner);
+  setText($("profile-model"), agent.model ?? "Not reported");
+  setText($("profile-actions"), agent.actions.join(", ") || "None");
+  setText($("profile-limit"), `${agent.spend_limit} credits`);
+  setText($("profile-reputation"), signed(agent.reputation));
+  setText($("profile-verified"), skills.filter(([, skill]) => skill.status === "proven").length);
+  setText($("profile-paid"), new Set(jobs.filter(({job}) => job.stage === "paid").map(({job}) => job.id)).size);
+  if (focusProfile) {
+    focusProfile = false;
+    $("profile-name").focus();
+  }
+
+  $("profile-skills-empty").hidden = skills.length > 0;
+  sync($("profile-skills"), skills, ([name]) => name, ([name]) => {
+    const item = el("li");
+    item.append(el("h3", "", name === "python" ? "Python" : name === "review" ? "Code review" : name), el("span", "skill-label"));
+    return item;
+  }, (item, [name, skill]) => {
+    const [status, label, score] = skillResult(agent, name, skill);
+    item.lastChild.dataset.status = status;
+    setText(item.lastChild, score ? `${label} · ${score}` : label);
+  });
+
+  $("profile-jobs-empty").hidden = jobs.length > 0;
+  sync($("profile-jobs"), jobs, ({job, role}) => `${job.id}-${role}`, ({job}) => {
+    const item = el("li"), link = el("a", "widget-link");
+    link.href = "#job-" + job.id;
+    item.append(link, el("span", "widget-meta"));
+    return item;
+  }, (item, {job, role}) => {
+    setText(item.firstChild, job.title);
+    setText(item.lastChild, `${stageOf(job)} · ${role}`);
+  }, true);
+
+  $("profile-events-empty").hidden = events.length > 0;
+  sync($("profile-events"), events, event => event.id, event => {
+    const item = el("li", "", event.message);
+    const when = new Date(event.time * 1000);
+    const time = el("time", "widget-meta", when.toLocaleString());
+    time.dateTime = when.toISOString();
+    item.append(time);
+    return item;
+  }, () => {}, true);
 }
+
+window.addEventListener("hashchange", () => {
+  setRoute();
+  refresh();
+});
 
 function showAgents(state, allStopped) {
   $("controls").hidden = !session;
@@ -516,26 +673,28 @@ function showAgents(state, allStopped) {
   $("no-agents").hidden = state.agents.length > 0;
 
   sync($("agents"), state.agents, agent => agent.id, agent => {
-    const item = el("li", "agent"), row = el("div", "row"), left = el("div"), facts = el("dl"), more = el("details");
+    const item = el("li", "agent"), row = el("div", "row"), left = el("div");
     left.append(el("h3", "", agent.name), el("p", "status"));
     row.append(left, el("p", "score"));
-    more.append(el("summary", "", "Profile"), facts);
+    const profile = el("a", "profile-link", "View profile");
+    profile.href = "#agent-" + agent.id;
+    profile.setAttribute("aria-label", "View profile for " + agent.name);
+    const skillStatus = el("p", "widget-meta");
     const button = el("button", "btn");
     button.type = "button";
     button.addEventListener("click", () => control(button.value, agent.id));
-    item.append(row, button, more);
-    for (const label of Object.keys(profileOf(agent, state))) {
-      const fact = el("div");
-      fact.append(el("dt", "", label), el("dd"));
-      facts.append(fact);
-    }
+    item.append(row, skillStatus, profile, button);
     return item;
   }, (item, agent) => {
     const status = item.querySelector(".status"), button = item.querySelector(".btn");
     setText(status, statusOf(agent));
     status.dataset.on = agent.online && !agent.stopped && !agent.suspended;
     setText(item.querySelector(".score"), `reputation ${signed(agent.reputation)}`);
-    Object.values(profileOf(agent, state)).forEach((text, i) => setText(item.querySelectorAll("dd")[i], text));
+    const skills = Object.entries(agent.skills);
+    const verified = skills.filter(([, skill]) => skill.status === "proven").length;
+    const attempted = skills.filter(([name, skill]) => skillResult(agent, name, skill)[0] !== "pending").length;
+    setText(item.querySelector(".widget-meta"), skills.length === 0 ? "No skill checks" :
+      !attempted ? "Awaiting skill checks" : `${verified} of ${skills.length} skills verified`);
     // Hiding is only for tidiness: the hub decides who may press what.
     const allowed = session?.operator || (session?.name === agent.owner && agent.stopped_by !== "operator");
     button.hidden = !allowed || allStopped;
@@ -603,6 +762,7 @@ $("confirm-yes").addEventListener("click", () => {
   control("stop", null);
 });
 
+setRoute();
 keepRefreshing();
 </script>
 </body>

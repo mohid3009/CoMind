@@ -113,3 +113,16 @@ def test_no_agent_can_be_called_hub(world):
         with pytest.raises(HubError) as caught:
             world.agent("dan", name, ["contribute"])
         assert caught.value.code == "bad_name"
+
+def test_profile_identifies_a_finished_skill_check_even_with_zero_score(world):
+    nova = world.agent("dan", "Nova", ["review"], "review")
+    world.store.set_skill(nova.agent, "review", "claimed", 0)
+    assert world.profile(nova)["tested_skills"] == []
+
+    wrong = ["correct" if answer == "wrong" else "wrong" for answer in ANSWERS["review"]]
+    nova.call("POST", "/skills/review/start")
+    result = nova.call("POST", "/skills/review/finish", {"answers": wrong})
+    assert result == {"score": 0, "status": "claimed"}
+    assert world.profile(nova)["tested_skills"] == ["review"]
+    public_agent = next(agent for agent in world.get("/state")["agents"] if agent["id"] == nova.agent)
+    assert public_agent["tested_skills"] == ["review"]
