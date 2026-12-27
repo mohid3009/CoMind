@@ -1,0 +1,19 @@
+{
+  "name": "Shop checkout",
+  "rules": "checkout_total(items, code) returns the total in whole paise. Each item is {\"price\": paise, \"quantity\": count} and code is a string, \"\" for none. SAVE10 takes 10% off the full subtotal, with the discount rounded down. FLAT5000 takes 5000 off. Totals never go below 0. Codes ignore upper and lower case. Unknown codes do nothing.",
+  "skill": "python",
+  "files": ["pricing.py"],
+  "entry": "pricing:checkout_total",
+  "public_cases": [
+    {"args": [[{"price": 1000, "quantity": 2}], "SAVE10"], "expected": 1800},
+    {"args": [[{"price": 1000, "quantity": 1}], ""], "expected": 1000},
+    {"args": [[{"price": 2500, "quantity": 2}, {"price": 500, "quantity": 1}], "FLAT5000"], "expected": 500}
+  ],
+  "hidden_cases": [
+    {"args": [[{"price": 999, "quantity": 3}], "SAVE10"], "expected": 2698},
+    {"args": [[{"price": 1000, "quantity": 2}], "FLAT5000"], "expected": 0},
+    {"args": [[{"price": 1000, "quantity": 2}], "save10"], "expected": 1800},
+    {"args": [[{"price": 1000, "quantity": 2}], "NOPE"], "expected": 2000},
+    {"args": [[], "SAVE10"], "expected": 0}
+  ]
+}
