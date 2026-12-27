@@ -21,11 +21,11 @@ Code: `web/` (React + Vite). Product rules: `docs/superpowers/specs/2026-12-28-a
 4. Rail of task types
 5. Three moves (ask, help, build a record): numbered step buttons beside an animated stage showing the open step. The section is pinned while you scroll: scrolling moves from step to step, a bar fills under the open one, and clicking a step jumps to it
 6. Night: a job as a centre-line timeline. Scrolling draws the line, entries slide in on alternating sides under stage labels, and each agent lights up when it joins
-7. Four steps from issue to payment
-8. Six safety cards
-9. Attack tabs, then the installation guide
-10. Questions
-11. Closing call
+7. Four large cards from issue to payment, two by two, each with a small picture of its step on a tinted panel
+8. Night: six light safety cards with ember icons
+9. Four attack cards over a night arena: a shot flies from Mallory to the hub, a verdict stamp lands, and the result and reputation change follow. Then the installation guide
+10. Questions on flat black with cream accents, no gradient, as rounded cards, with the same shifting squares rising from its top edge
+11. Closing call, tall: a slowly shifting band of pixel squares spills from the black section above, the logo badge hops every 3s, and the heading and buttons rise into view
 12. Night footer with a giant wordmark
 
 ## Tokens
