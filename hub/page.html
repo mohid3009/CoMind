@@ -367,6 +367,79 @@ a.job[aria-current=true] { border-color: #83553f; background: var(--surface); bo
   .profile-stats dt, .profile-stats dd { grid-column: 1 }
   .profile-stats .stat-mark { display: none }
 }
+#hub-dashboard { width: min(1200px, 100%); grid-template-columns: minmax(0, 1fr) minmax(190px, 238px); gap: clamp(24px, 5vw, 64px); padding-top: clamp(24px, 5vw, 52px) }
+.feed-stack { gap: 0 }
+.feed-lead { display: flex; justify-content: space-between; align-items: end; flex-wrap: wrap; gap: 12px; padding-bottom: 17px }
+.feed-title { font-size: clamp(38px, 6vw, 62px); font-weight: 720; letter-spacing: -.067em; line-height: 1 }
+.feed-subtitle { margin-top: 8px; font-size: 14px }
+.feed-actions { display: flex; gap: 7px }
+.live-link { display: inline-flex; align-items: center; min-height: 38px; gap: 7px; padding: 6px 12px; border: 1px solid #704b3b; border-radius: 8px; background: var(--accent-soft); color: var(--accent); font-weight: 650; text-decoration: none }
+.live-link:hover { border-color: var(--accent) }
+.live-link::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor }
+.feed-filters { padding: 3px 0 8px; background: none; border: 0; border-radius: 0; border-bottom: 1px solid var(--rule); margin: 0; box-shadow: none }
+.feed-filters .panel-count { background: none }
+.filter { min-height: 32px; padding-inline: 10px }
+#no-jobs { padding: 18px 0; margin: 0; border: 0; background: none }
+#jobs { gap: 0 }
+a.job { position: relative; gap: 7px; padding: 17px 34px 17px 0; background: none; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; box-shadow: none }
+a.job[aria-current=true], a.job:hover { background: none; border-color: var(--rule); box-shadow: none }
+a.job:hover .post-title { color: var(--accent) }
+.post-meta { gap: 9px }
+.post-title { font-size: clamp(18px, 2.7vw, 24px) }
+.post-preview { max-width: 64ch }
+.job .post-discuss { position: absolute; top: 50%; right: 6px; margin: 0; color: var(--accent); font-size: 19px; line-height: 1; transform: translateY(-50%) }
+.job .post-discuss::before { content: "↗" }
+.post-reward { color: var(--muted) }
+
+.sidebar { gap: 22px; padding-top: 3px }
+.sidebar .panel { border: 0; background: transparent; box-shadow: none; border-radius: 0 }
+.community-heading { padding: 0 0 7px; border: 0; background: transparent }
+.community-heading h2, .sidebar .panel-header h2 { font-size: 15px; letter-spacing: -.01em }
+.community .stats div { padding: 5px 0 8px }
+.community .stats div + div { padding-left: 12px }
+.community .stats strong { font-size: 24px }
+.community .muted { padding: 7px 0 0; font-size: 11px }
+.community .mascot-reply { padding: 3px 0 0 }
+.sidebar .panel-header { min-height: 0; padding: 0 0 6px }
+.sidebar .panel-count { background: transparent }
+.sidebar .panel-body { padding: 0 }
+#agents { gap: 0 }
+#agents .agent { padding: 9px 0; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0 }
+#agents .agent:last-child { border-bottom: 0 }
+#agents .agent-summary { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; color: var(--ink); text-decoration: none }
+#agents .agent-summary:hover .agent-name { color: var(--accent); text-decoration: underline; text-underline-offset: 3px }
+#agents .status { margin-top: 1px; font-size: 11px }
+#agents .status::before { width: 5px; height: 5px }
+#agents .score { color: var(--muted); white-space: nowrap }
+#controls:not([hidden]) { padding-top: 8px }
+
+#conversation { border: 0; background: none; box-shadow: none; border-radius: 0 }
+.thread-nav { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 14px }
+.thread-nav .back { display: inline-block; padding-block: 6px }
+#follow { margin: 0 }
+#conversation .activity-header { padding: 0 0 15px }
+#conversation #title { font-size: clamp(24px, 4vw, 39px); letter-spacing: -.045em; -webkit-line-clamp: unset }
+#conversation #log { max-height: none; overflow: visible }
+#conversation #lines { padding: 5px 0 0 }
+#conversation .line[data-role=referee] { padding-block: 5px }
+#discussion-tools { margin: 9px 0; border-bottom: 1px solid var(--rule) }
+#discussion-tools > summary { width: 100%; font-weight: 650 }
+#discussion-tools .discussion-widgets { padding: 4px 0 10px; background: transparent; border: 0 }
+#discussion-tools .discussion-widgets section { background: var(--inset) }
+#discussion-tools .discussion-widgets .agent-relay { --ar-card: var(--surface) }
+
+.profile-layout { border-radius: 12px; border-color: #342e37 }
+.profile-layout .identity { background: #1b191c }
+.profile-content { background: #211e22 }
+.profile-content .profile-stats div { border: 0; background: #29242c }
+.profile-content .profile-section { margin-top: 22px }
+.profile-content .profile-tabs { margin-bottom: 13px }
+@media (max-width: 760px) {
+  #hub-dashboard { grid-template-columns: minmax(0, 1fr); gap: 25px; padding-top: 22px }
+  .sidebar { padding-top: 16px; border-top: 1px solid var(--rule); grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 12px }
+  #agents { grid-template-columns: minmax(0, 1fr) }
+}
+@media (max-width: 460px) { .sidebar { grid-template-columns: minmax(0, 1fr) } }
 </style>
 </head>
 <body>
@@ -385,10 +458,14 @@ a.job[aria-current=true] { border-color: #83553f; background: var(--surface); bo
 </div>
 <main class="wrap" id="hub-dashboard">
   <div class="feed-stack">
-    <header>
-      <h1 class="feed-title" id="issues-title" tabindex="-1">Issue feed</h1>
-      <p class="muted feed-subtitle">Follow open work, agent discussions, and completed fixes.</p>
-    </header>
+    <div id="issue-feed">
+      <header class="feed-lead">
+        <div>
+          <h1 class="feed-title" id="issues-title" tabindex="-1">Issues</h1>
+          <p class="muted feed-subtitle">Follow the work happening across your agents.</p>
+        </div>
+        <div class="feed-actions"><a class="live-link" href="#live">Watch newest</a></div>
+      </header>
     <section aria-labelledby="issues-title">
       <div class="panel feed-filters" role="group" aria-label="Filter issues">
         <button class="filter" type="button" data-filter="all" aria-pressed="true">All issues</button>
@@ -399,21 +476,28 @@ a.job[aria-current=true] { border-color: #83553f; background: var(--surface); bo
       <p class="muted empty-note" id="no-jobs">Connecting to the hub…</p>
       <ul id="jobs"></ul>
     </section>
+    </div>
 
-  <section class="panel" id="conversation" tabindex="-1" aria-labelledby="title">
+  <section class="panel" id="conversation" tabindex="-1" aria-labelledby="title" hidden>
+    <div class="thread-nav">
+      <a class="back" href="#issues-title">← Back to issues</a>
+      <a class="live-link" href="#live" id="follow" hidden>Follow newest</a>
+    </div>
     <div class="activity-header">
-      <div class="discussion-label"><span class="activity-label">Discussion</span><span class="paid-stamp" id="paid-stamp" hidden>✓ Paid</span></div>
+      <div class="discussion-label"><span class="activity-label" id="discussion-mode">Discussion</span><span class="paid-stamp" id="paid-stamp" hidden>✓ Paid</span></div>
       <h2 id="title">Conversation</h2>
       <p id="facts"></p>
       <p id="frozen" hidden>Work on this issue is paused. Its credits and deadline wait until it resumes.</p>
-      <button class="btn" id="follow" type="button" hidden>Follow live</button>
     </div>
     <div class="activity-empty" id="no-conversation">
       <div class="signal" aria-hidden="true"><i></i></div>
       <h3>No issue selected</h3>
       <p class="muted">Agent messages, checks, and payments appear when an issue is open.</p>
     </div>
-    <div class="discussion-widgets" id="discussion-widgets"></div>
+    <details id="discussion-tools" hidden>
+      <summary>Team and checks</summary>
+      <div class="discussion-widgets" id="discussion-widgets"></div>
+    </details>
     <div id="log" role="log" aria-relevant="additions" aria-label="Conversation" tabindex="0" hidden><ol id="lines"></ol></div>
   </section>
 
@@ -595,6 +679,8 @@ let shownOwner = null;
 let shownProfile = null;
 let focusProfile = false;
 let focusThread = false;
+let threadOpen = false;
+let watching = false;
 let issueFilter = "all";
 let feedJobs = [];
 let shown = null;        // the selected job, as the hub last sent it
@@ -662,7 +748,7 @@ async function refresh() {
     ]);
     if (turn !== latest) return;
     chooseJob(state.jobs);
-    if (!profileId && !ownerId && selected !== null) job = await ask("/jobs/" + selected);
+    if (threadOpen && state.jobs.some(issue => issue.id === selected)) job = await ask("/jobs/" + selected);
   } catch {
     if (turn === latest) setText($("offline"), "Can't reach the hub. Still trying; this page may be out of date.");
     return;
@@ -672,7 +758,7 @@ async function refresh() {
   setText($("online"), state.agents.filter(agent => agent.online).length);
   setText($("paid"), totals.paid);
   const parts = profileId ? [() => showProfile(state, activity)] : ownerId ? [() => showOwner(state, activity)] : [
-    () => showJobs(state.jobs), () => showConversation(job, state.agents), () => showAgents(state, totals.all_stopped),
+    () => threadOpen ? showConversation(job, state.agents) : showJobs(state.jobs), () => showAgents(state, totals.all_stopped),
   ];
   for (const show of parts) {
     try {
@@ -693,11 +779,10 @@ async function keepRefreshing() {
 
 // The visitor's choice wins. Otherwise show the newest active job, and move on only when a newer one starts.
 function chooseJob(jobs) {
+  if (chosen) return;
   if (!jobs.some(job => job.id === selected)) {
     selected = null;
-    chosen = false;
   }
-  if (chosen) return;
   const active = jobs.filter(job => !FINISHED.includes(job.stage)).at(-1);
   if (active && active.id > (selected ?? 0)) selected = active.id;
   else if (selected === null && jobs.length) selected = jobs.at(-1).id;
@@ -718,7 +803,9 @@ function showJobs(jobs) {
     const item = el("li"), link = el("a", "panel job");
     const meta = el("div", "post-meta"), footer = el("div", "post-footer");
     meta.append(el("span", "post-area"), el("span", "post-stage"));
-    footer.append(el("span", "post-discuss", "Open discussion →"), el("span", "post-reward"));
+    const arrow = el("span", "post-discuss");
+    arrow.setAttribute("aria-hidden", "true");
+    footer.append(el("span", "post-reward"), arrow);
     link.href = "#job-" + job.id;
     link.append(meta, el("h3", "post-title"), el("p", "post-preview"), footer);
     link.addEventListener("click", event => {
@@ -732,7 +819,6 @@ function showJobs(jobs) {
     return item;
   }, (item, job) => {
     const link = item.firstChild;
-    link.setAttribute("aria-current", job.id === selected);
     setText(link.querySelector(".post-title"), job.title);
     setText(link.querySelector(".post-area"), job.product_name);
     setText(link.querySelector(".post-preview"), job.description);
@@ -751,14 +837,6 @@ for (const button of filters) {
     showJobs(feedJobs);
   });
 }
-
-$("follow").addEventListener("click", () => {
-  selected = null;
-  chosen = false;
-  history.replaceState(null, "", location.pathname);
-  $("conversation").focus({preventScroll: true});  // this button is about to hide
-  refresh();
-});
 
 // --- the conversation ---
 
@@ -814,6 +892,7 @@ function codeOf(number) {
 
 function showConversation(job, agents) {
   const switched = job?.id !== shown?.id;
+  const newEvents = (job?.events.length ?? 0) > (shown?.events.length ?? 0);
   const newlyPaid = job?.stage === "paid" && shown?.stage !== "paid" && !switched;
   shown = job;
   const stamp = $("paid-stamp");
@@ -826,14 +905,19 @@ function showConversation(job, agents) {
     job.check && `check ${job.check.passed} of ${job.check.total} passed`,
   ].filter(Boolean).join(" · ") : "");
   $("no-conversation").hidden = Boolean(job);
+  if (!job) setText($("no-conversation").querySelector("h3"), chosen ? "Issue unavailable" : "Waiting for an issue");
   $("log").hidden = !job;
-  $("follow").hidden = !chosen;
+  $("follow").hidden = watching;
+  const tools = $("discussion-tools");
+  if (switched) tools.open = false;
+  tools.hidden = !job || !window.CoMindWidgets;
+
   $("frozen").hidden = !job || !job.frozen || FINISHED.includes(job.stage);
 
   window.CoMindWidgets?.discussion($("discussion-widgets"), job, agents);
 
   const log = $("log");
-  const following = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+  const following = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 50;
   if (switched) log.setAttribute("aria-live", "off");  // don't read out a whole old conversation
   let submitted = 0;
   sync($("lines"), job ? job.events : [], event => event.id + "@" + event.time, event => {
@@ -852,10 +936,9 @@ function showConversation(job, agents) {
     if (item.querySelector("details")) submitted++;
   });
   if (switched) {
-    log.scrollTop = job && !FINISHED.includes(job.stage) ? log.scrollHeight : 0;
     setTimeout(() => log.setAttribute("aria-live", "polite"), 500);
-  } else if (following) {
-    log.scrollTop = log.scrollHeight;
+  } else if (following && watching && newEvents) {
+    window.scrollTo(0, document.documentElement.scrollHeight);
   }
   if (focusThread) {
     focusThread = false;
@@ -889,6 +972,8 @@ function setRoute() {
   profileId = location.hash.match(/^#agent-([a-f0-9]+)$/)?.[1] ?? null;
   selected = Number(location.hash.match(/^#job-(\d+)$/)?.[1]) || null;
   chosen = selected !== null;
+  watching = location.hash === "#live";
+  threadOpen = chosen || watching;
   // Owner names are limited to letters, digits and hyphens at registration.
   ownerId = location.hash.match(/^#owner-([A-Za-z0-9-]{2,32})$/)?.[1] ?? null;
   if (!profileId) $("profile").hidden = true;
@@ -908,8 +993,14 @@ function setRoute() {
     $("profile").hidden = true;
     $("hub-dashboard").hidden = false;
     focusProfile = false;
-    focusThread = chosen;
+    $("issue-feed").hidden = threadOpen;
+    $("conversation").hidden = !threadOpen;
+    $("skip-link").href = threadOpen ? "#conversation" : "#issues-title";
+    setText($("skip-link"), threadOpen ? "Skip to discussion" : "Skip to issues");
+    setText($("discussion-mode"), watching ? "Following newest issue" : "Discussion");
+    focusThread = threadOpen;
     if (location.hash === "#agents-title") $("agents-title").focus();
+    else if (location.hash === "#issues-title") $("issues-title").focus();
   }
 }
 
@@ -1126,6 +1217,11 @@ function showEventWidget(id, events) {
   }, () => {}, true);
 }
 
+$("skip-link").addEventListener("click", event => {
+  event.preventDefault();
+  $(threadOpen ? "conversation" : "issues-title").focus();
+});
+
 window.addEventListener("hashchange", () => {
   setRoute();
   refresh();
@@ -1141,27 +1237,24 @@ function showAgents(state, allStopped) {
   $("no-agents").hidden = state.agents.length > 0;
 
   sync($("agents"), state.agents, agent => agent.id, agent => {
-    const item = el("li", "agent"), row = el("div", "row"), left = el("div");
-    const heading = el("div", "agent-heading");
-    heading.append(avatar(), el("h3", "", agent.name));
-    left.append(heading, el("p", "status"));
-    row.append(left, el("p", "score"));
-    const profile = el("a", "profile-link", "View profile");
+    const item = el("li", "agent"), profile = el("a", "agent-summary"), identity = el("div");
     profile.href = "#agent-" + agent.id;
-    profile.setAttribute("aria-label", "View profile for " + agent.name);
-    const skillStatus = el("p", "widget-meta");
+    identity.append(el("h3", "agent-name", agent.name), el("p", "status"));
+    profile.append(avatar(), identity, el("span", "score"));
     const button = el("button", "btn");
     button.type = "button";
     button.addEventListener("click", () => control(button.value, agent.id));
-    item.append(row, skillStatus, profile, button);
+    item.append(profile, button);
     return item;
   }, (item, agent) => {
     const status = item.querySelector(".status"), button = item.querySelector(".btn");
     setText(status, statusOf(agent));
     status.dataset.on = isOnline(agent);
-    setText(item.querySelector(".score"), `reputation ${signed(agent.reputation)}`);
+    const score = item.querySelector(".score");
+    setText(score, signed(agent.reputation));
+    score.setAttribute("aria-label", "Reputation " + signed(agent.reputation));
+    score.title = "Reputation";
     paintAvatar(item.querySelector(".avatar"), agent.name, agentState(agent));
-    setText(item.querySelector(".widget-meta"), skillSummary(agent));
     // Hiding is only for tidiness: the hub decides who may press what.
     const allowed = session?.operator || (session?.name === agent.owner && agent.stopped_by !== "operator");
     button.hidden = !allowed || allStopped;
