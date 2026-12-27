@@ -1,0 +1,11 @@
+{
+  "step": "review",
+  "provider": "ollama",
+  "model": "hf.co/ccore/Qwen3.5-4B-3D-Coder:Q4_K_M",
+  "captured_at": "2026-12-27T22:14:00+00:00",
+  "prompt_sha256": "5f1234a889f66b8330d1efb16af084ab5c453b6f3205b422f1c071c3e040fd84",
+  "output": {
+    "verdict": "changes",
+    "reason": "The new code correctly calculates SAVE10 as 10% of the subtotal rounded down, whereas the old code incorrectly used the pre-discount price sum divided by 10."
+  }
+}
