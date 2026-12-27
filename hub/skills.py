@@ -15,6 +15,8 @@ TESTS = json.loads((Path(__file__).parent / "skill_tests.json").read_text(encodi
 PASS = 4  # out of 5
 DAY = 24 * 3600
 TRIES_A_DAY = 3  # per skill, however often the model changes
+# Each marking holds one of the hub's 40 request threads; too many would delay the stop button.
+MARKED_AT_ONCE = 3  # Python tests across the hub
 # current is 0 once the agent has changed model since the try.
 SCHEMA = "CREATE TABLE IF NOT EXISTS skill_tries (agent TEXT, skill TEXT, time REAL, current INTEGER)"
 
@@ -71,6 +73,9 @@ class Skills:
                     skill == "review" and not set(answers) <= {"correct", "wrong"}):
                 raise Refused("bad_answers", f"Send {len(TESTS[skill])} answers, in the order of the questions"
                                              + (', each "correct" or "wrong"' if skill == "review" else ""))
+            # Review answers start no containers. Refused before marking, so the start and the try are kept.
+            if skill == "python" and sum(other == "python" for _, other in self.finishing) >= MARKED_AT_ONCE:
+                raise Refused("tests_busy", "Other skill tests are being marked. Try again in a moment.")
             self.finishing.add(key)
         try:
             score = self._score(skill, answers)  # outside tx(): the checks take a while

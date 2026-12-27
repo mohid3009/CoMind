@@ -208,6 +208,46 @@ def test_changing_model_during_marking_still_counts_towards_three(setup):
     assert setup.store.agent(agent)["skills"]["python"] == {"status": "claimed", "score": 0}
 
 
+def test_only_three_python_tests_are_marked_at_once(tmp_path):
+    release, marking = threading.Event(), threading.Semaphore(0)
+
+    def slow(job, files, entry, cases):
+        if entry == "answer:clamp":  # the first question: one signal per test being marked
+            marking.release()
+        assert release.wait(5)
+        return fake_check(job, files, entry, cases)
+
+    setup = Setup(tmp_path / "hub.db", slow)
+    agents = [setup.agent(f"agent-{number}") for number in range(4)]
+    for agent in agents:
+        setup.skills.start(agent, "python")
+    threads = [threading.Thread(target=setup.skills.finish, args=(agent, "python", ANSWERS["python"]))
+               for agent in agents[:3]]
+    for thread in threads:
+        thread.start()
+    for _ in threads:
+        assert marking.acquire(timeout=5)
+    refused("tests_busy", setup.skills.finish, agents[3], "python", ANSWERS["python"])
+    assert setup.take(agents[3])["score"] == 5  # a review test starts no containers
+    release.set()
+    for thread in threads:
+        thread.join(5)
+    # The refused agent kept its start and its try.
+    assert setup.skills.finish(agents[3], "python", ANSWERS["python"])["score"] == 5
+    setup.store.db.close()
+
+
+def test_an_error_while_marking_frees_the_slot(setup):
+    def broken(*args):
+        raise CheckerUnavailable("Docker is not running.")
+
+    setup.skills.check = broken
+    for number in range(4):
+        agent = setup.agent(f"agent-{number}")
+        with pytest.raises(CheckerUnavailable):
+            setup.take(agent, "python", ANSWERS["python"])
+
+
 def test_signed_routes_and_nothing_leaks(tmp_path):
     app = create_app(str(tmp_path / "hub.db"), check=fake_check)
     with TestClient(app) as http:
