@@ -5,7 +5,7 @@ import AgentRelay from './hub-widgets/AgentRelay.jsx'
 import AgentGate from './hub-widgets/AgentGate.jsx'
 import ContextMeter from './hub-widgets/ContextMeter.jsx'
 
-const roleColors = ['#9fc6ff', '#cfb4ff', '#96d9b2']
+const roleColors = ['#315c91', '#704596', '#28654a']
 const roles = [['maintainer', 'Maintainer'], ['contributor', 'Contributor'], ['reviewer', 'Reviewer']]
 
 function DiscussionWidgets({ job, agents }) {
@@ -19,8 +19,8 @@ function DiscussionWidgets({ job, agents }) {
   const selected = team.find(member => member.id === role) ?? team[0]
   const check = job.check
   const breakdown = check?.total > 0 ? [
-    { label: 'Passed', tokens: check.passed, color: '#96d9b2' },
-    { label: 'Failed', tokens: check.total - check.passed, color: '#ffad8b' },
+    { label: 'Passed', tokens: check.passed, color: '#28654a' },
+    { label: 'Failed', tokens: check.total - check.passed, color: '#a64427' },
   ].filter(item => item.tokens) : []
 
   return <>
