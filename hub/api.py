@@ -4,6 +4,7 @@ Run with: python -m hub.api --db hub.db --port 8000
 """
 import argparse
 import asyncio
+import hashlib
 import logging
 import os
 import re
@@ -18,7 +19,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.exceptions import HTTPException
 
-from hub.checker import CheckerUnavailable, kill_check, run_check
+from hub.checker import CheckerUnavailable, CheckResult, kill_check, run_check
 from hub.identity import agent_id, signed_text, verify
 from hub.jobs import EVERYONE, ONLINE_SECONDS, Jobs
 from hub.skills import Skills
@@ -33,7 +34,7 @@ STATUS = {  # every other refusal is 409
     **dict.fromkeys(("bad_login", "login_required", "bad_headers", "expired_request", "unknown_agent",
                      "bad_signature", "replayed"), 401),
     **dict.fromkeys(("stopped", "suspended", "operator_only", "not_your_agent", "not_your_product",
-                     "not_allowed", "not_assigned", "not_maintainer"), 403),
+                     "not_allowed", "not_assigned", "not_maintainer", "stopped_by_operator"), 403),
     **dict.fromkeys(("no_agent", "no_job", "no_product", "no_owner"), 404),
 }
 
@@ -164,16 +165,19 @@ def create_app(db: str, check=run_check) -> FastAPI:
     store = Store(db)
     closing = threading.Event()
 
-    def guarded_check(number, *args):
-        """Nothing cut short is judged: not at shutdown, and not a scan that was stopped. A scan's
-        number is negative. Its result is saved and reused, so a partial one must never get through."""
+    def guarded_check(number, files, entry, cases):
+        """Nothing starts for a frozen job, and nothing cut short is judged: not at shutdown, and not a
+        scan that was stopped. A scan's number is negative. Its result is saved and reused, so a partial
+        one must never get through."""
         def refuse_stopped_scan(reason=None):
             if number < 0 and (reason == "stopped" or halted()):
                 raise Refused("stopped", "The scan was stopped")
 
         if not closing.is_set():
             refuse_stopped_scan()
-            result = check(number, *args)
+            if number > 0 and jobs.is_frozen(number):  # 0 is a skill test, not a job
+                return CheckResult(0, len(cases), "stopped")
+            result = check(number, files, entry, cases)
             if not closing.is_set():
                 refuse_stopped_scan(result.reason)
                 return result
@@ -195,6 +199,9 @@ def create_app(db: str, check=run_check) -> FastAPI:
     def tick():
         try:
             jobs.expire()
+        except Exception:
+            log.exception("Expiring late jobs failed")
+        try:
             for job in jobs.checking():
                 settle(job)
         except Exception:
@@ -280,7 +287,7 @@ def create_app(db: str, check=run_check) -> FastAPI:
             if other["id"] != claimed["id"] and verify(other["public_hex"], signature, text):
                 # One penalty per forgery, kept apart from real agents' one-time codes.
                 with store.tx():
-                    if store.use_nonce("forged", signature):
+                    if store.use_nonce("forged", hashlib.sha256(text).hexdigest()):
                         why = f"{other['name']} signed a request pretending to be {claimed['name']}"
                         store.event("security", why, other["id"])
                         store.change_reputation(other["id"], -50, None, why)
@@ -309,6 +316,7 @@ def create_app(db: str, check=run_check) -> FastAPI:
         shown = {key: profile[key] for key in
                  ("id", "name", "owner", "skills", "actions", "spend_limit", "reputation", "suspended", "model")}
         shown["stopped"] = profile["stopped"] or stop_all
+        shown["stopped_by"] = "operator" if stop_all else profile["stopped_by"]
         shown["online"] = store.now() - jobs.seen.get(profile["id"], 0) <= ONLINE_SECONDS
         return shown
 
@@ -407,9 +415,11 @@ def create_app(db: str, check=run_check) -> FastAPI:
                 if not halted():
                     store.event("agent", "The operator stopped everyone")
             else:
-                store.set_stopped(body.agent, True)  # before freeze, so it can't be chosen in between
+                by = "operator" if owner["operator"] else "owner"
+                store.set_stopped(body.agent, True, by)  # before freeze, so it can't be chosen in between
             jobs.freeze(body.agent)
-            checks = [job for job in jobs.running if jobs.is_frozen(job)]  # all of them for "everyone"
+            # A copy, because settle adds to the set from other threads. All of them for "everyone".
+            checks = [job for job in list(jobs.running) if jobs.is_frozen(job)]
             if body.agent is None:
                 checks += jobs.scan_numbers()
         for number in checks:
@@ -424,6 +434,8 @@ def create_app(db: str, check=run_check) -> FastAPI:
                 if halted():
                     store.event("agent", "The operator resumed everyone")
             else:
+                if not owner["operator"] and store.agent(body.agent)["stopped_by"] == "operator":
+                    raise Refused("stopped_by_operator", "The operator stopped this agent; only they can resume it")
                 store.set_stopped(body.agent, False)
             jobs.unfreeze(body.agent)
         return {"ok": True}

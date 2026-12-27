@@ -3,6 +3,7 @@ import json
 import os
 import secrets
 import time
+from urllib.parse import urlsplit
 
 import httpx
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -21,7 +22,10 @@ class HubClient:
     def __init__(self, url: str, key: Ed25519PrivateKey, http: httpx.Client | None = None):
         self.url, self.key = url.rstrip("/"), key
         self.agent = agent_id(public_hex(key))
-        self.http = http or httpx.Client(timeout=300)  # a scan runs several checks before it replies
+        # A system proxy must not get in the way of a hub on this computer.
+        local = urlsplit(url).hostname in ("localhost", "127.0.0.1")
+        # The long timeout is because a scan runs several checks before it replies.
+        self.http = http or httpx.Client(timeout=300, trust_env=not local)
 
     def register(self, owner_token: str, name: str, skills, actions, spend_limit) -> str:
         body = {"name": name, "public_hex": public_hex(self.key), "skills": list(skills),

@@ -6,6 +6,7 @@ Stages: open > matched > submitted > (changes > submitted) > checking > paid | f
 import hashlib
 import json
 import re
+import threading
 import time
 
 from hub.checker import CheckerUnavailable, run_check
@@ -82,6 +83,7 @@ class Jobs:
         self.store, self.check, self.now = store, check, now
         self.seen = {}  # agent -> last heartbeat. Agents beat every second, so a restart may forget it.
         self.running = set()  # jobs whose check is running in this process
+        self.scanning = threading.Lock()  # one scan at a time, so scans can't use up the web server's threads
         with store.lock:
             store.db.executescript(SCHEMA)
 
@@ -191,10 +193,18 @@ class Jobs:
             return json.loads(item["scan"])
 
         def check(cases):  # a negative job number, so stopping a job never stops a scan
-            return self.check(-product, item["files"], item["entry"], cases)
+            result = self.check(-product, item["files"], item["entry"], cases)
+            if result.reason in ("timed out", "no result", "stopped"):  # may be a passing trouble
+                raise Refused("scan_incomplete", "A check did not finish, so nothing was saved. Scan again")
+            return result
 
-        public = [check([case]) for case in item["public_cases"]]
-        hidden = check(item["hidden_cases"])
+        if not self.scanning.acquire(blocking=False):
+            raise Refused("scan_running", "Another scan is running. Try again shortly")
+        try:
+            public = [check([case]) for case in item["public_cases"]]
+            hidden = check(item["hidden_cases"])
+        finally:
+            self.scanning.release()
         passed = sum(result.passed for result in public) + hidden.passed
         total = len(item["public_cases"]) + len(item["hidden_cases"])
         found = {"passed": passed, "total": total,
@@ -420,10 +430,12 @@ class Jobs:
         reviewer = self.store.agent(row["reviewer"])
 
         def gain(base, agent):
-            earlier = self._all(
+            pair = (row["owner"], agent["owner"])
+            earlier = self._all(  # between these two owners, whichever of them owned the product
                 "SELECT COUNT(*) AS n FROM jobs JOIN agents c ON c.id = jobs.contributor "
-                "JOIN agents r ON r.id = jobs.reviewer WHERE jobs.stage IN ('paid', 'failed') AND jobs.owner = ? "
-                "AND ? IN (c.owner, r.owner)", row["owner"], agent["owner"])[0]["n"]
+                "JOIN agents r ON r.id = jobs.reviewer WHERE jobs.stage IN ('paid', 'failed') "
+                "AND ((jobs.owner = ? AND ? IN (c.owner, r.owner)) OR (jobs.owner = ? AND ? IN (c.owner, r.owner)))",
+                *pair, *reversed(pair))[0]["n"]
             return reputation_gain(base, earlier, reward)
 
         no_gain = " (no gain: small jobs and repeat partners earn less)"

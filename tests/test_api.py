@@ -53,6 +53,7 @@ def test_impersonation_is_traced(world):
     assert world.profile(world.cole)["reputation"] == 0
     assert any("Mallory" in e["message"] and "Cole" in e["message"] for e in world.store.events())
     refusal(world, forged)  # sending the same forgery again adds no second penalty
+    refusal(world, {**forged, "X-Signature": forged["X-Signature"].upper()})  # nor spelled differently
     assert world.profile(mallory)["reputation"] == -50
     hub_error("suspended", mallory.call, "POST", "/heartbeat")
 
@@ -114,6 +115,53 @@ def test_owner_can_stop_only_own_agents(world):
         assert (reply.status_code, reply.json()["code"]) == (403, "operator_only")
     assert world.http.post("/stop", json={"agent": world.cole.agent}, headers=world.auth("bob")).status_code == 200
     assert world.profile(world.cole)["stopped"]
+
+
+def test_owner_cannot_undo_an_operator_stop(world):
+    job, target = world.matched(), {"agent": world.cole.agent}
+
+    def press(path, who):
+        reply = world.http.post(path, json=target, headers=world.auth(who))
+        return reply.status_code, reply.json().get("code")
+
+    def stopped():
+        profile = world.profile(world.cole)
+        return profile["stopped"], profile["stopped_by"]
+
+    assert stopped() == (False, None)
+    press("/stop", "bob")
+    assert stopped() == (True, "owner")
+    press("/stop", "operator")  # the operator's stop takes over
+    assert press("/resume", "bob") == (403, "stopped_by_operator")
+    press("/stop", "bob")  # and the owner's cannot take it back
+    assert press("/resume", "bob") == (403, "stopped_by_operator")
+    assert stopped() == (True, "operator") and world.get(f"/jobs/{job}")["frozen"]
+    assert press("/resume", "operator") == (200, None)
+    assert stopped() == (False, None) and not world.get(f"/jobs/{job}")["frozen"]
+    press("/stop", "bob")
+    assert press("/resume", "bob") == (200, None)
+
+
+def test_stop_survives_a_check_starting_meanwhile(world, monkeypatch):
+    job, real = world.matched(), world.jobs.is_frozen
+    world.jobs.running.add(job)
+
+    def frozen(number):
+        world.jobs.running.add(number + 1000)  # as another thread's settle would
+        return real(number)
+
+    monkeypatch.setattr(world.jobs, "is_frozen", frozen)
+    reply = world.http.post("/stop", json={"agent": world.cole.agent}, headers=world.auth("bob"))
+    assert reply.status_code == 200
+    world.jobs.running.clear()
+    assert world.profile(world.cole)["stopped"]
+
+
+def test_no_check_starts_for_a_frozen_job(world):
+    job = world.matched()
+    world.http.post("/stop", json={"agent": world.cole.agent}, headers=world.auth("bob"))
+    result = world.jobs.check(job, {"pricing.py": FIXED}, "pricing:f", PRODUCT["public_cases"])
+    assert (result.passed, result.reason) == (0, "stopped")
 
 
 def test_stop_order_and_killed_checks(world, monkeypatch):
@@ -278,7 +326,7 @@ def test_error_shapes(world):
     assert world.http.get(f"/jobs/{10**30}").status_code == 422
     reply = world.http.post("/login", content=b'{"name": "\\ud800", "password": "\\ud800"}',
                             headers={"Content-Type": "application/json"})
-    assert reply.status_code in (401, 422)
+    assert (reply.status_code, reply.json()["code"]) == (422, "bad_request")
     hub_error("no_job", world.cole.call, "POST", "/jobs/9/decline", {"reason": "busy"})
     product = world.product()
     hub_error("already_open", lambda: (world.post(product), world.post(product)))
@@ -320,6 +368,46 @@ def test_loop_survives_errors_and_finishes_jobs(world):
     assert len(calls) >= 2
 
 
+def test_a_failing_expire_does_not_block_checks(world):
+    def broken():
+        raise RuntimeError("boom")
+
+    job = world.matched()
+    world.cole.call("POST", f"/jobs/{job}/submission", {"files": {"pricing.py": FIXED}})
+    world.jobs.expire = broken
+    world.jobs._run("UPDATE jobs SET stage = 'checking' WHERE id = ?", job)
+    until(lambda: world.get(f"/jobs/{job}")["stage"] == "paid")
+
+
+def test_only_one_scan_runs_at_a_time(tmp_path, monkeypatch):
+    check, slow, started, killed = held_check(monkeypatch)
+    app = create_app(str(tmp_path / "hub.db"), check=check)
+    errors = []
+    with TestClient(app) as http:
+        world = World(app, http)
+        done, held, waiting = world.product(), world.product(), world.product()
+        first = world.mira.call("POST", f"/products/{done}/scan")
+        slow.set()
+
+        def scan():
+            try:
+                world.mira.call("POST", f"/products/{held}/scan")
+            except HubError as error:
+                errors.append(error.code)
+
+        thread = threading.Thread(target=scan)
+        thread.start()
+        assert started.wait(5)
+        hub_error("scan_running", world.mira.call, "POST", f"/products/{waiting}/scan")
+        hub_error("scan_running", world.mira.call, "POST", f"/products/{held}/scan")
+        assert world.mira.call("POST", f"/products/{done}/scan") == first  # remembered: needs no slot
+        hub.api.kill_check(-held)
+        thread.join(5)
+        assert errors == ["stopped"]
+        slow.clear()
+        assert world.mira.call("POST", f"/products/{waiting}/scan")["total"] == 2  # the slot is free again
+
+
 def test_shutdown_kills_a_running_check(tmp_path, monkeypatch):
     started, killed = threading.Event(), threading.Event()
     monkeypatch.setattr(hub.api, "kill_check", lambda number: killed.set())
@@ -344,6 +432,24 @@ def test_shutdown_kills_a_running_check(tmp_path, monkeypatch):
 def test_key_file(tmp_path):
     path = str(tmp_path / "keys" / "agent.key")
     assert load_or_create_key(path).private_bytes_raw() == load_or_create_key(path).private_bytes_raw()
+
+
+def test_client_ignores_proxies_only_for_this_computer():
+    for url, trusts in (("http://127.0.0.1:8000", False), ("http://localhost:8000", False),
+                        ("https://hub.example.com", True)):
+        assert HubClient(url, new_key()).http.trust_env is trusts
+
+
+def test_local_hub_cleans_up_when_one_step_fails():
+    class Broken:
+        def terminate(self):
+            raise OSError("no")
+
+    with pytest.raises(OSError):
+        with LocalHub() as local:
+            local.agents.append(Broken())
+            process, folder = local.process, local.folder
+    assert process.poll() == 0 and not Path(folder).exists()
 
 
 def test_local_hub_runs_a_real_child():

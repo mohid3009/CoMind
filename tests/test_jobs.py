@@ -145,6 +145,33 @@ def test_repeat_jobs_between_owners_earn_less(world):
     assert (world.reputation(world.cole), world.reputation(world.rhea)) == (15, 7)
 
 
+def test_five_paid_jobs_earn_less_each_time(world):
+    for _ in range(5):
+        world.product = world.jobs.add_product("shop", PRODUCT)
+        world.finish(FIXED, "approve")
+    assert (world.reputation(world.cole), world.reputation(world.rhea)) == (18, 8)
+
+
+def test_swapping_roles_earns_no_extra(world):
+    world.finish(FIXED, "approve")
+    # Now bob owns the product and the shop's agent does the work.
+    world.mira = world.agent("bob", "Bea", ["post"])
+    world.cole = world.agent("shop", "Sam", ["contribute"], "python")
+    world.rhea = world.agent("dan", "Dee", ["review"], "review")
+    world.product = world.jobs.add_product("bob", PRODUCT)
+    world.finish(FIXED, "approve")
+    assert world.reputation(world.cole) == 5
+
+
+@pytest.mark.parametrize("reason", ["timed out", "no result", "stopped"])
+def test_unfinished_scan_is_not_remembered(world, reason):
+    world.jobs.check = lambda number, files, entry, cases: CheckResult(0, len(cases), reason)
+    refused("scan_incomplete", world.jobs.scan, world.mira, world.product)
+    refused("scan_first", world.jobs.post, world.mira, world.product, "t", "d", 100)
+    world.jobs.check = fake_check
+    assert world.jobs.scan(world.mira, world.product)["passed"] == 1
+
+
 def test_scan_hides_hidden_cases(world):
     result = world.jobs.scan(world.mira, world.product)
     assert result == {"passed": 1, "total": 3, "failing_public": [PRODUCT["public_cases"][1]]}

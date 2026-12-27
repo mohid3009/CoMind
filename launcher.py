@@ -83,14 +83,18 @@ class LocalHub:
         return process
 
     def __exit__(self, *error):
-        for process in self.agents:
-            process.terminate()
-        for process in self.agents:
-            _wait(process, 5)
-        if self.process:
-            self.process.stdin.close()  # asks the hub to shut down, which also stops its checks
-            _wait(self.process, 60)
-        self.temporary.cleanup()
+        try:
+            try:
+                for process in self.agents:
+                    process.terminate()
+                for process in self.agents:
+                    _wait(process, 5)
+            finally:
+                if self.process:
+                    self.process.stdin.close()  # asks the hub to shut down, which also stops its checks
+                    _wait(self.process, 60)
+        finally:
+            self.temporary.cleanup()
 
 
 def _wait(process: subprocess.Popen, seconds: int):

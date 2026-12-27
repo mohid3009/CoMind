@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS owners (name TEXT PRIMARY KEY COLLATE NOCASE, salt BL
 CREATE TABLE IF NOT EXISTS tokens (hash TEXT PRIMARY KEY, owner TEXT, expires REAL);
 CREATE TABLE IF NOT EXISTS agents (id TEXT PRIMARY KEY, name TEXT UNIQUE COLLATE NOCASE, owner TEXT,
     public_hex TEXT, actions TEXT, spend_limit INTEGER, reputation INTEGER DEFAULT 0,
-    suspended INTEGER DEFAULT 0, stopped INTEGER DEFAULT 0, model TEXT);
+    suspended INTEGER DEFAULT 0, stopped INTEGER DEFAULT 0, model TEXT, stopped_by TEXT);
 CREATE TABLE IF NOT EXISTS skills (agent TEXT, skill TEXT, status TEXT, score INTEGER, PRIMARY KEY (agent, skill));
 CREATE TABLE IF NOT EXISTS balances (account TEXT PRIMARY KEY COLLATE NOCASE, amount INTEGER);
 CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY, time REAL, kind TEXT, message TEXT,
@@ -136,16 +136,22 @@ class Store:
             self.agent(agent)  # refuses an unknown agent
             db.execute("INSERT OR REPLACE INTO skills VALUES (?, ?, ?, ?)", (agent, skill, status, score))
 
-    def set_stopped(self, agent: str, stopped: bool) -> None:
+    def set_stopped(self, agent: str, stopped: bool, by: str = "owner") -> None:
+        """by is "owner" or "operator". An operator's stop stays the operator's until it is lifted."""
         with self.tx() as db:
-            name = self.agent(agent)["name"]
-            db.execute("UPDATE agents SET stopped = ? WHERE id = ?", (stopped, agent))
+            profile = self.agent(agent)
+            name = profile["name"]
+            if profile["stopped_by"] == "operator":
+                by = "operator"
+            db.execute("UPDATE agents SET stopped = ?, stopped_by = ? WHERE id = ?",
+                       (stopped, by if stopped else None, agent))
             self.event("agent", f"{name} was {'stopped' if stopped else 'resumed'}", agent)
 
     def agent(self, id: str) -> dict:
         with self.tx() as db:
             row = db.execute(
-                "SELECT id, name, owner, public_hex, actions, spend_limit, reputation, suspended, stopped, model "
+                "SELECT id, name, owner, public_hex, actions, spend_limit, reputation, suspended, stopped, model, "
+                "stopped_by "
                 "FROM agents WHERE id = ?", (id,)).fetchone()
             if not row:
                 raise Refused("no_agent", "No such agent")
@@ -154,7 +160,7 @@ class Store:
             "id": row[0], "name": row[1], "owner": row[2], "public_hex": row[3],
             "skills": {skill: {"status": status, "score": score} for skill, status, score in skills},
             "actions": json.loads(row[4]), "spend_limit": row[5], "reputation": row[6],
-            "suspended": bool(row[7]), "stopped": bool(row[8]), "model": row[9],
+            "suspended": bool(row[7]), "stopped": bool(row[8]), "model": row[9], "stopped_by": row[10],
         }
 
     def agents(self) -> list[dict]:

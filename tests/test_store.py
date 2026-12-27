@@ -101,6 +101,7 @@ def test_agent_shape(store):
         "id": a, "name": "cole", "owner": "olga", "public_hex": store.agent(a)["public_hex"],
         "skills": {"review": {"status": "claimed", "score": 0}, "python": {"status": "claimed", "score": 0}},
         "actions": ["contribute"], "spend_limit": 50, "reputation": 0, "suspended": False, "stopped": False, "model": None,
+        "stopped_by": None,
     }
     store.set_skill(a, "python", "proven", 90)
     assert store.agents()[0]["skills"]["python"] == {"status": "proven", "score": 90}
