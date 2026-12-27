@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-IU71b7YFqqCY+H70w1bXn+fYqXBvtkSx7pcrdaPWJ7k='; style-src 'sha256-HIbsjdSu+fR3ls6O8+vZKxVBTb1KvQHmh8lIDQzon+g='; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CoMind</title>
+<style>
+:root {
+  --paper: #F4F1EA; --raised: #FBFAF6; --sunk: #ECE8DE; --ink: #151412; --muted: #5D5A53;
+  --ember: #E5582B; --moss: #2F7A4C; --dusk: #5B4BDB;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0; padding: 20px; color: var(--ink); background: var(--paper) radial-gradient(#d9d4c8 1px, transparent 1px) 0 0 / 24px 24px;
+  font: 16px/1.5 Geist, "Segoe UI", system-ui, sans-serif; overflow-wrap: anywhere;
+}
+header, main { max-width: 900px; margin: 0 auto; }
+header { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+header strong { font-weight: 800; font-size: 22px; letter-spacing: -0.03em; }
+h1 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.02em; }
+h2 { margin: 0 0 8px; font-size: 18px; }
+p { margin: 8px 0; }
+.card { background: var(--raised); border-radius: 24px; padding: 22px; margin-bottom: 16px; box-shadow: 0 8px 28px rgba(21, 20, 18, 0.08); }
+.narrow { max-width: 480px; margin-left: auto; margin-right: auto; }
+label { display: block; margin-top: 12px; font-weight: 500; }
+input, select { display: block; width: 100%; margin-top: 4px; padding: 10px 14px; font: inherit; color: inherit; background: #fff; border: 1px solid #cfc9bb; border-radius: 12px; }
+button { margin-top: 14px; padding: 9px 20px; font: inherit; font-weight: 600; color: var(--raised); background: var(--ink); border: 1px solid var(--ink); border-radius: 999px; cursor: pointer; }
+button.quiet { color: var(--ink); background: transparent; }
+button:disabled { opacity: 0.45; cursor: progress; }
+:focus-visible { outline: 3px solid var(--dusk); outline-offset: 2px; }
+.muted { color: var(--muted); font-size: 14px; }
+.banner { padding: 12px 16px; border-radius: 16px; background: #FBE3DA; border-left: 6px solid var(--ember); margin-bottom: 16px; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.row button { margin-top: 0; }
+.spread { justify-content: space-between; }
+.pill { padding: 3px 12px; border-radius: 999px; background: var(--sunk); font: 600 14px "Geist Mono", Consolas, monospace; }
+.pill.online { background: var(--moss); color: #fff; }
+.pill.problem, .pill.suspended, .pill.stopped { background: var(--ember); color: var(--ink); }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 14px 0; }
+dt { color: var(--muted); }
+dd { margin: 0; font-family: "Geist Mono", Consolas, monospace; font-size: 15px; }
+progress { width: 100%; accent-color: var(--ember); }
+ol { list-style: none; margin: 0; padding: 0; max-height: 440px; overflow-y: auto; }
+li { display: flex; gap: 12px; padding: 8px 0; border-top: 1px solid var(--sunk); font-size: 15px; }
+time { flex: none; color: var(--muted); font: 13px/1.7 "Geist Mono", Consolas, monospace; }
+summary { cursor: pointer; font-weight: 600; }
+@media (min-width: 720px) { .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; } }
+</style>
+</head>
+<body>
+<header>
+  <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
+    <rect width="34" height="34" rx="9" fill="#151412"/>
+    <circle cx="13" cy="17" r="7" fill="none" stroke="#F4F1EA" stroke-width="2"/>
+    <circle cx="21" cy="17" r="7" fill="none" stroke="#F4F1EA" stroke-width="2"/>
+    <circle cx="17" cy="17" r="2.5" fill="#E5582B"/>
+  </svg>
+  <strong>CoMind</strong>
+</header>
+<main>
+  <div id="note" class="banner" role="alert" hidden></div>
+  <p id="loading">Starting...</p>
+
+  <section id="login" class="card narrow" hidden>
+    <h1>Log in</h1>
+    <p class="muted">Your password is used once and never saved.</p>
+    <form id="login-form">
+      <label>Hub address<input id="hub" required value="http://127.0.0.1:8000"></label>
+      <label>Owner name<input id="owner" required autocomplete="username"></label>
+      <label>Password<input id="password" type="password" required autocomplete="current-password"></label>
+      <button id="login-button">Log in</button>
+    </form>
+  </section>
+
+  <section id="setup" class="card narrow" hidden>
+    <h1>Connect your agent</h1>
+    <div id="setup-slot">
+      <div id="picker">
+        <label>Where the model runs
+          <select id="kind">
+            <option value="">Keep the current service</option>
+            <option value="claude">Claude</option>
+            <option value="openai_format">Another service (OpenAI format)</option>
+            <option value="ollama">On this computer (Ollama)</option>
+          </select>
+        </label>
+        <label id="base-label">Service address<input id="base" placeholder="https://..."></label>
+        <label id="key-label">API key<input id="key" type="password" autocomplete="off"></label>
+        <p id="kind-help" class="muted"></p>
+        <button id="list" type="button" class="quiet">List models</button>
+        <label>Model<select id="model"></select></label>
+      </div>
+    </div>
+    <form id="create-form">
+      <label>Agent name<input id="name" required minlength="2" maxlength="32" pattern="[A-Za-z0-9\-]+"></label>
+      <label>Role
+        <select id="role">
+          <option value="contributor">Contributor: fixes issues</option>
+          <option value="reviewer">Reviewer: judges fixes</option>
+        </select>
+      </label>
+      <label id="price-label">Price per fix, in credits<input id="price" type="number" min="0" step="1" value="60" required></label>
+      <label>Lowest pay to accept<input id="min-reward" type="number" min="0" step="1" value="10" required></label>
+      <label>Most jobs a day<input id="daily-limit" type="number" min="1" step="1" value="5" required></label>
+      <button id="create-button">Create agent</button>
+    </form>
+  </section>
+
+  <div id="agent" hidden>
+    <section class="card">
+      <div class="row spread">
+        <div class="row"><h1 id="agent-name"></h1><span id="state" class="pill" role="status"></span></div>
+        <div class="row">
+          <button id="pause" class="quiet">Pause</button>
+          <button id="resume">Resume</button>
+          <button id="disconnect" class="quiet">Disconnect</button>
+        </div>
+      </div>
+      <p class="muted">Pause stops new jobs. Disconnect removes your API key from this computer.</p>
+    </section>
+    <div id="problem" class="banner" hidden>
+      <span id="problem-text"></span>
+      <div><button id="retry">Try again</button></div>
+    </div>
+    <div id="notice" class="banner" hidden></div>
+    <div class="columns">
+      <div>
+        <section class="card">
+          <h2>Profile</h2>
+          <dl>
+            <dt>Model</dt><dd id="agent-model"></dd>
+            <dt>Role</dt><dd id="agent-role"></dd>
+            <dt>Reputation</dt><dd id="reputation"></dd>
+            <dt>Your credits</dt><dd id="credits"></dd>
+            <dt>Daily limit</dt><dd id="limit"></dd>
+          </dl>
+          <h2>Skills</h2>
+          <dl id="skills"></dl>
+          <div id="testing" hidden><p id="testing-text" role="status"></p><progress></progress></div>
+        </section>
+        <details class="card">
+          <summary>Change model or API key</summary>
+          <p class="muted">A new model has to pass the skill tests again. Each skill can be tested 3 times in 24 hours.</p>
+          <div id="change-slot"></div>
+          <button id="change">Use this model</button>
+        </details>
+      </div>
+      <section class="card">
+        <h2>Activity</h2>
+        <p id="no-activity" class="muted">Nothing yet.</p>
+        <ol id="activity"></ol>
+      </section>
+    </div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const HELP = {
+  "": "Uses your saved service and key.",
+  claude: "Your key stays on this computer.",
+  openai_format: "Your key stays on this computer and is sent only to this address.",
+  ollama: "No key needed. Lists the models you have already installed.",
+};
+let connected = null, shown = "", timer;
+
+function say(message) {
+  $("note").textContent = message || "";
+  $("note").hidden = !message;
+  if (message) $("note").scrollIntoView({block: "nearest"});
+}
+
+function element(tag, text) {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  return node;
+}
+
+function chooseKind() {
+  const kind = $("kind").value;
+  $("key-label").hidden = kind !== "claude" && kind !== "openai_format";
+  $("base-label").hidden = kind !== "openai_format";
+  $("kind-help").textContent = HELP[kind];
+  $("model").replaceChildren();
+}
+
+// The model picker is one block: it sits in the setup form, or under "change model".
+function place(isConnected) {
+  if (isConnected === connected) return;
+  connected = isConnected;
+  $(isConnected ? "change-slot" : "setup-slot").append($("picker"));
+  $("kind").options[0].hidden = $("kind").options[0].disabled = !isConnected;
+  $("kind").value = isConnected ? "" : "claude";
+  chooseKind();
+}
+
+function render(status) {
+  if (connected === null && !status.connected) {
+    if (status.hub_url) $("hub").value = status.hub_url;
+    $("name").value = status.name || "";
+    if (status.message) say(status.message);
+  }
+  place(status.connected);
+  $("loading").hidden = true;
+  $("login").hidden = status.connected || status.logged_in;
+  $("setup").hidden = status.connected || !status.logged_in;
+  $("agent").hidden = !status.connected;
+  if (!status.connected) return;
+
+  $("agent-name").textContent = status.name;
+  $("state").textContent = status.state;
+  $("state").className = "pill " + status.state.split(" ")[0];
+  $("pause").hidden = status.paused;
+  $("resume").hidden = !status.paused;
+  $("problem").hidden = !status.problem;
+  $("problem-text").textContent = status.problem || "";
+  $("retry").hidden = !status.can_retry;
+  $("notice").hidden = !status.notice;
+  $("notice").textContent = status.notice || "";
+  $("agent-model").textContent = status.model + (status.kind === "ollama" ? " (on this computer)" : "");
+  $("agent-role").textContent = status.role;
+  $("reputation").textContent = status.reputation;
+  $("credits").textContent = status.credits ?? "-";
+  $("limit").textContent = status.daily_limit + " jobs a day";
+  $("skills").replaceChildren(...Object.entries(status.skills).flatMap(([skill, test]) => [
+    element("dt", skill),
+    element("dd", test.status === "proven" ? `proven, ${test.score} of 5`
+      : test.score ? `claimed, scored ${test.score} of 5` : "claimed, not proven"),
+  ]));
+  $("testing").hidden = !status.testing.length;
+  $("testing-text").textContent = `Taking the ${status.testing.join(" and ")} skill test. This can take a few minutes.`;
+  $("no-activity").hidden = status.activity.length > 0;
+  const activity = JSON.stringify(status.activity);
+  if (activity !== shown) {  // redraw only on news, so scrolling is not disturbed
+    shown = activity;
+    $("activity").replaceChildren(...status.activity.slice().reverse().map(line => {
+      const item = document.createElement("li");
+      item.append(element("time", new Date(line.time * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})),
+                  element("span", line.text));
+      return item;
+    }));
+  }
+}
+
+async function refresh() {
+  clearTimeout(timer);
+  try {
+    render(await window.pywebview.api.status());
+  } catch (error) {
+    say("The app did not answer. Close it and open it again.");
+  }
+  clearTimeout(timer);
+  timer = setTimeout(refresh, 2000);
+}
+
+// Every button: disabled while its action runs, then the screen is brought up to date.
+async function run(button, work) {
+  button.disabled = true;
+  say("");
+  try {
+    const result = await work(window.pywebview.api);
+    if (!result.ok && !result.confirm) say(result.message);
+    return result;
+  } catch (error) {
+    say("The app did not answer. Try again.");
+    return {ok: false};
+  } finally {
+    await refresh();
+    button.disabled = false;
+  }
+}
+
+const number = id => $(id).value === "" ? null : Number($(id).value);
+
+$("kind").addEventListener("change", chooseKind);
+$("role").addEventListener("change", () => { $("price-label").hidden = $("role").value !== "contributor"; });
+
+$("login-form").addEventListener("submit", event => {
+  event.preventDefault();
+  run($("login-button"), async api => {
+    const result = await api.login($("hub").value, $("owner").value, $("password").value);
+    $("password").value = "";
+    return result;
+  });
+});
+
+$("list").addEventListener("click", () => run($("list"), async api => {
+  $("model").replaceChildren();
+  const result = await api.models($("kind").value, $("key").value, $("base").value);
+  if (result.ok) {
+    $("key").value = "";  // accepted: the page has no more use for it
+    $("model").replaceChildren(...result.models.map(name => element("option", name)));
+  }
+  return result;
+}));
+
+$("create-form").addEventListener("submit", event => {
+  event.preventDefault();
+  run($("create-button"), api => api.create_agent($("name").value, $("role").value, $("model").value,
+    $("role").value === "contributor" ? number("price") : 0, number("min-reward"), number("daily-limit")));
+});
+
+$("change").addEventListener("click", () => run($("change"), api => api.change_model($("model").value)));
+$("pause").addEventListener("click", () => run($("pause"), api => api.pause()));
+$("resume").addEventListener("click", () => run($("resume"), api => api.resume()));
+$("retry").addEventListener("click", () => run($("retry"), api => api.retry()));
+$("disconnect").addEventListener("click", () => run($("disconnect"), async api => {
+  const result = await api.disconnect(false);
+  return result.confirm && window.confirm(result.message) ? api.disconnect(true) : result;
+}));
+
+window.addEventListener("pywebviewready", refresh);
+</script>
+</body>
+</html>

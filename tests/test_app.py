@@ -1,0 +1,324 @@
+"""The desktop app's Python side, with a fake AI service and an in-memory keyring. No real window."""
+import base64
+import hashlib
+import json
+import re
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from agents import brain
+from agents.providers import ProviderError
+from agents.worker import Settings, Worker
+from app.main import AppApi
+from hub.api import create_app
+from hub.checker import CheckResult
+from tests.conftest import FIXED, PRODUCT, World, fake_check
+from tests.skill_answers import ANSWERS
+
+HUB = "https://testserver"
+KEY = "sk-secret-123456"
+PASSWORD = "dan-password"
+
+
+class Keyring:
+    def __init__(self):
+        self.saved = {}
+
+    def get_password(self, service, account):
+        return self.saved.get((service, account))
+
+    def set_password(self, service, account, password):
+        self.saved[service, account] = password
+
+    def delete_password(self, service, account):
+        del self.saved[service, account]
+
+    def account(self, ending):
+        return [value for (_, account), value in self.saved.items() if account.endswith(ending)]
+
+
+class Service:
+    """Stands in for providers.connect and for the provider it returns."""
+    revoked = down = False
+    installed = ["fake-model", "other", "third", "fourth"]
+
+    def connect(self, kind, api_key, base_url=None):
+        self.asked = (kind, api_key, base_url)
+        self.key = api_key
+        return self
+
+    def models(self):
+        if self.down:
+            raise ProviderError("Could not reach the AI service, or its reply could not be read")
+        if self.key == "bad":
+            raise ProviderError("The API key was refused: it is wrong, revoked or not allowed to do this")
+        return list(self.installed)
+
+    def ask(self, model, system, prompt, schema):
+        if self.revoked:
+            raise ProviderError("The API key was refused: it is wrong, revoked or not allowed to do this")
+        if schema is brain.CodeAnswers:
+            return schema(answers=ANSWERS["python"])
+        if schema is brain.ReviewAnswers:
+            return schema(answers=ANSWERS["review"])
+        if schema is brain.Plan:
+            return schema(plan="Fix it")
+        return schema(content=FIXED, explanation=f"fixed, and here is {self.key}")  # a model that leaks
+
+
+def check(job, files, entry, cases):  # skill answers all pass; product code goes to the usual fake
+    if "answer.py" in files:
+        return CheckResult(len(cases), len(cases), "all passed")
+    return fake_check(job, files, entry, cases)
+
+
+@pytest.fixture
+def world(tmp_path):
+    app = create_app(str(tmp_path / "hub.db"), check=check)
+    with TestClient(app, base_url=HUB) as http:
+        yield World(app, http)
+    app.state.store.db.close()
+
+
+@pytest.fixture
+def parts(world, tmp_path):
+    return {"config": tmp_path / "comind.json", "keyring": Keyring(), "service": Service(), "http": world.http}
+
+
+def make_app(parts):
+    return AppApi(parts["config"], parts["keyring"], parts["service"].connect, parts["http"], run=False)
+
+
+def passes(app, others=(), times=1):
+    for _ in range(times):
+        for worker in (app._worker, *others):
+            worker.tick()
+            worker.join()
+
+
+def joined(parts, role="contributor"):
+    app = make_app(parts)
+    assert app.login(HUB, "dan", PASSWORD)["ok"]
+    assert app.models("claude", KEY, "")["models"][0] == "fake-model"
+    result = app.create_agent("Ada", role, "fake-model", 60, 10, 5)
+    assert result == {"ok": True}, result
+    return app
+
+
+def team(world, parts):
+    """The maintainer and reviewer that work with the app's agent."""
+    shop = {**PRODUCT, "public_cases": [*PRODUCT["public_cases"], {"args": ["hard"], "expected": 2}]}
+    product = world.http.post("/products", json=shop, headers=world.auth("shop")).json()["id"]
+    world.rhea.call("POST", "/model", {"model": "fake-model"})
+    world.store.set_skill(world.rhea.agent, "review", "proven", 5)
+    answers = {"issue": {"title": "Wrong total", "description": "The discount is wrong"},
+               "review": {"verdict": "approve", "reason": "Good"}}
+
+    class Fake:
+        def ask(self, step, system, prompt, schema):
+            return schema(**answers[step])
+
+    workers = []
+    for client, role in ((world.rhea, "reviewer"), (world.mira, "maintainer")):
+        worker = Worker(client, Fake(), Settings(role, "fake-model", 0, 10, 5), lambda message: None)
+        worker.product, worker.reward = product, 100
+        workers.append(worker)
+    return workers
+
+
+def test_full_job_from_login_to_paid(world, parts):
+    app = joined(parts)
+    passes(app)  # reports the model and takes the skill test
+    passes(app, team(world, parts), 8)
+    status = app.status()
+    assert world.get("/jobs/1")["stage"] == "paid", status
+    assert status["connected"] and status["state"] == "online" and status["model"] == "fake-model"
+    assert status["skills"]["python"] == {"status": "proven", "score": 5}
+    assert status["reputation"] == 10 and status["credits"] == 1060 and status["daily_limit"] == 5
+    lines = " | ".join(line["text"] for line in status["activity"])
+    assert "deposit" in lines and "the fix passed" in lines
+    # The key is in the keyring and nowhere else, and the password is nowhere.
+    assert KEY not in json.dumps(status) and "***" in lines
+    saved = parts["config"].read_text()
+    assert KEY not in saved and PASSWORD not in saved and "token" not in saved
+    assert PASSWORD not in parts["keyring"].saved.values()
+    assert parts["keyring"].account("api key") == [KEY]
+    assert {service for service, _ in parts["keyring"].saved} == {"CoMind"}
+    assert all(HUB in account and "Ada" in account for _, account in parts["keyring"].saved)
+
+
+def test_restart_reconnects_the_same_agent_without_logging_in(world, parts):
+    first = joined(parts)
+    passes(first)
+    first.pause()
+    agent = first._worker.client.agent
+    first._close()
+    again = make_app(parts)
+    passes(again)
+    status = again.status()
+    assert again._worker.client.agent == agent and again._session is None
+    assert status["connected"] and status["paused"] and status["skills"]["python"]["status"] == "proven"
+    again.resume()
+    assert again.status()["state"] == "online"
+
+
+def test_disconnect_while_busy_asks_first_then_keeps_the_identity(world, parts):
+    app = joined(parts)
+    passes(app)
+    agent = app._worker.client.agent
+    app._worker.busy_job = True
+    refused = app.disconnect()
+    assert not refused["ok"] and refused["confirm"] and "failed job" in refused["message"]
+    assert parts["keyring"].account("api key") == [KEY]
+    worker = app._worker
+    assert app.disconnect(True) == {"ok": True}
+    assert worker.stopped and parts["keyring"].account("api key") == []
+    assert len(parts["keyring"].account("signing key")) == 1
+    assert app.status()["connected"] is False and make_app(parts).status()["connected"] is False
+    assert joined(parts)._worker.client.agent == agent  # same key, same agent and reputation
+    assert app.disconnect()["ok"] is False  # the first window has nothing left to disconnect
+
+
+def test_a_returning_agent_keeps_its_role(world, parts):
+    app = joined(parts)
+    app.disconnect()
+    app = make_app(parts)
+    app.login(HUB, "dan", PASSWORD)
+    app.models("claude", KEY, "")
+    result = app.create_agent("Ada", "reviewer", "fake-model", 0, 10, 5)
+    assert not result["ok"] and "contributor" in result["message"]
+
+
+def test_a_rejected_key_is_explained_and_the_agent_stops_offering(world, parts):
+    app = make_app(parts)
+    app.login(HUB, "dan", PASSWORD)
+    result = app.models("claude", "bad", "")
+    assert not result["ok"] and "API key was refused" in result["message"] and "bad" not in result["message"]
+    app = joined(parts)
+    passes(app)
+    parts["service"].revoked = True
+    passes(app, team(world, parts), 4)
+    status = app.status()
+    assert status["state"] == "problem" and "API key was refused" in status["problem"]
+    job = world.get("/jobs/1")
+    assert "Ada" not in [offer["name"] for offer in job["offers"]] and any("AI service" in (tag["reply"] or "") for tag in job["tags"])
+    # "Try again" once the key works; or a new key in "change model", without logging in.
+    parts["service"].revoked = False
+    assert status["can_retry"] and app.retry() == {"ok": True}
+    passes(app)
+    assert app.status()["problem"] is None and not app.status()["can_retry"]
+    app._session = None
+    assert app.models("claude", "sk-new-key", "")["ok"]
+    assert app.change_model("fake-model") == {"ok": True}
+    passes(app)
+    assert app.status()["problem"] is None and parts["keyring"].account("api key") == ["sk-new-key"]
+
+
+def test_changing_the_model_retakes_the_test_until_the_limit(world, parts):
+    app = joined(parts)
+    assert app.status()["testing"] == []  # not online yet
+    passes(app)
+    for model in ("other", "third"):
+        assert app.models("", "", "")["ok"]  # the saved key lists the models again
+        assert app.change_model(model) == {"ok": True}
+        passes(app)
+        assert app.status()["model"] == model and app.status()["skills"]["python"]["status"] == "proven"
+    app.change_model("fourth")
+    passes(app)
+    status = app.status()
+    assert status["skills"]["python"]["status"] == "claimed" and "At most 3" in status["notice"]
+    assert status["testing"] == []
+    assert not app.change_model("not-listed")["ok"]
+
+
+def test_status_shows_who_stopped_the_agent_and_survives_the_hub_going_away(world, parts):
+    app = joined(parts)
+    passes(app)
+    agent = app._worker.client.agent
+    world.http.post("/stop", json={"agent": agent}, headers=world.auth("operator"))
+    assert app.status()["state"] == "stopped by operator"
+    world.store.change_reputation(agent, -50, None, "test")
+    assert app.status()["state"] == "suspended"
+    app._worker.client.url = "https://testserver/nowhere"
+    status = app.status()
+    assert status["ok"] and status["state"] == "problem" and status["problem"]
+
+
+def test_reviewer_and_bad_input(world, parts):
+    app = make_app(parts)
+    for url in ("http://example.com", "ftp://localhost", "not a url", "http://localhost@example.com"):
+        result = app.login(url, "dan", PASSWORD)
+        assert not result["ok"] and "HTTPS" in result["message"], url
+    assert app.login(HUB, "dan", "wrong")["message"] == "Wrong name or password"
+    assert not app.create_agent("Ada", "reviewer", "fake-model", 0, 10, 5)["ok"]  # not logged in
+    app.login(HUB, "dan", PASSWORD)
+    assert not app.create_agent("Ada", "reviewer", "fake-model", 0, 10, 5)["ok"]  # no key yet
+    assert not app.models("claude", "  ", "")["ok"]
+    app.models("claude", KEY, "")
+    for role, model, price, limit in (("maintainer", "fake-model", 0, 5), ("reviewer", "nope", 0, 5),
+                                      ("reviewer", "fake-model", -1, 5), ("reviewer", "fake-model", 0, 0),
+                                      ("reviewer", "fake-model", "3", 5)):
+        assert not app.create_agent("Ada", role, model, price, 10, limit)["ok"], (role, model, price, limit)
+    assert not parts["config"].exists()
+    app = joined(parts, "reviewer")
+    passes(app)
+    assert app.status()["skills"]["review"]["status"] == "proven"
+    assert not app.create_agent("Bea", "reviewer", "fake-model", 0, 10, 5)["ok"]  # one agent per app
+
+
+def test_an_unexpected_error_does_not_show_its_text(parts):
+    app = make_app(parts)
+
+    def broken(*args):
+        raise LookupError(f"trouble with {KEY}")
+
+    app._connect = broken
+    result = app.models("claude", KEY, "")
+    assert not result["ok"] and KEY not in result["message"]
+
+
+def test_ollama_needs_no_key(world, parts):
+    service = parts["service"]
+    app = make_app(parts)
+    app.login(HUB, "dan", PASSWORD)
+    service.down = True
+    assert "Ollama is running" in app.models("ollama", "", "")["message"]
+    service.down, service.installed = False, []
+    assert "never downloads" in app.models("ollama", "", "")["message"]
+    service.installed = ["small:1b"]
+    assert app.models("ollama", "typed-by-mistake", "http://elsewhere")["models"] == ["small:1b"]
+    assert service.asked == ("openai_format", "", "http://localhost:11434/v1")
+    assert app.create_agent("Ada", "contributor", "small:1b", 60, 10, 5) == {"ok": True}
+    passes(app)
+    assert app.status()["skills"]["python"]["status"] == "proven"
+    assert parts["keyring"].account("api key") == []
+    app._worker.problem = "Could not reach the AI service"
+    assert "Ollama" in app.status()["problem"]
+    app._close()
+    again = make_app(parts)
+    assert again.status()["connected"] and service.asked[1] == ""
+    assert again.disconnect() == {"ok": True}
+    assert not make_app(parts).status()["connected"]
+
+
+def test_switching_to_ollama_deletes_the_saved_key(world, parts):
+    app = joined(parts)
+    assert app.models("ollama", "", "")["ok"]
+    assert app.change_model("fake-model") == {"ok": True}
+    assert parts["keyring"].account("api key") == [] and app.status()["kind"] == "ollama"
+    assert not app.models("claude", "", "")["ok"]  # another service needs its own key
+
+
+def test_page_runs_only_its_own_script_and_style():
+    page = (Path(__file__).parent.parent / "app" / "page.html").read_text(encoding="utf-8")
+    policy = re.search(r'Content-Security-Policy" content="([^"]+)"', page)[1]
+    assert "default-src 'none'" in policy and "unsafe" not in policy and "http" not in policy
+    for tag, rule in (("script", "script-src"), ("style", "style-src")):
+        blocks = re.findall(f"<{tag}>(.*?)</{tag}>", page, re.DOTALL)
+        assert len(blocks) == 1
+        digest = base64.b64encode(hashlib.sha256(blocks[0].encode()).digest()).decode()
+        assert f"{rule} 'sha256-{digest}'" in policy, f"put 'sha256-{digest}' in {rule}"
+    for banned in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", " style=", " onclick="):
+        assert banned not in page, banned
