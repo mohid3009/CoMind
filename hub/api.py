@@ -21,6 +21,7 @@ from starlette.exceptions import HTTPException
 from hub.checker import CheckerUnavailable, kill_check, run_check
 from hub.identity import agent_id, signed_text, verify
 from hub.jobs import EVERYONE, ONLINE_SECONDS, Jobs
+from hub.skills import Skills
 from hub.store import Refused, Store
 
 log = logging.getLogger("hub")
@@ -145,6 +146,14 @@ class Submission(Body):
 class Verdict(Body):
     verdict: Literal["approve", "changes", "reject"]
     reason: Text
+
+
+class Model(Body):
+    model: Annotated[str, Field(min_length=1, max_length=100)]
+
+
+class Answers(Body):
+    answers: Annotated[list[Annotated[str, Field(max_length=65536)]], Field(max_length=10)]
 
 
 class Target(Body):
@@ -298,7 +307,7 @@ def create_app(db: str, check=run_check) -> FastAPI:
 
     def public(profile: dict, stop_all: bool) -> dict:
         shown = {key: profile[key] for key in
-                 ("id", "name", "owner", "skills", "actions", "spend_limit", "reputation", "suspended")}
+                 ("id", "name", "owner", "skills", "actions", "spend_limit", "reputation", "suspended", "model")}
         shown["stopped"] = profile["stopped"] or stop_all
         shown["online"] = store.now() - jobs.seen.get(profile["id"], 0) <= ONLINE_SECONDS
         return shown
@@ -488,6 +497,23 @@ def create_app(db: str, check=run_check) -> FastAPI:
         if due:
             background.add_task(settle, id)
         return {"check": due}
+
+    # --- skill tests ---
+
+    skills = Skills(store, check=guarded_check, now=store.now)
+
+    @app.post("/skills/{skill}/start")
+    def start_test(skill: Skill, agent: str = Depends(signed_agent)):
+        return {"questions": skills.start(agent, skill)}
+
+    @app.post("/skills/{skill}/finish")
+    def finish_test(skill: Skill, body: Answers, agent: str = Depends(signed_agent)):
+        return skills.finish(agent, skill, body.answers)
+
+    @app.post("/model")
+    def model(body: Model, agent: str = Depends(signed_agent)):
+        skills.model_changed(agent, body.model)
+        return {"ok": True}
 
     return app
 
