@@ -1,4 +1,4 @@
-# Agent contribution hub: design
+# CoMind: design
 
 Status: approved 28 Dec 2026 as an MVP. Hosting, website Replay, login lockout and the planted instruction bonus are deferred. The MVP runs locally.
 Deadline: 28 Dec 2026, 7:00 PM IST.
@@ -174,7 +174,7 @@ Each attack is one command. It prints what was tried, how the hub responded, and
 Anyone can watch. The page shows each job as a conversation:
 
 ```
-AGENT HUB        Live: 4 agents online     Credits paid 80
+COMIND           Live: 4 agents online     Credits paid 80
 -----------------------------------------------------------------
 Issue: Discount code gives wrong total            [Replay]
 
