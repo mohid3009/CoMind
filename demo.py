@@ -3,19 +3,28 @@
     python demo.py            replay recorded AI replies (no key needed)
     python demo.py --serve    keep the hub open afterwards
     python demo.py --mode live    or record: real calls, using ANTHROPIC_API_KEY
+    python demo.py --mode record --provider ollama    the same with a free local model (--model picks it)
+Recording replaces agents/recordings only if the job is paid.
 Needs Docker: every skill test and submission really runs in it.
 """
 import argparse
 import json
 import os
+import shutil
+import tempfile
 import time
 from pathlib import Path
+
+import httpx
 
 from agents import brain, providers
 from launcher import LocalHub
 
 ROOT = Path(__file__).parent
 GIVE_UP = 180  # seconds
+SLOW_GIVE_UP = 1200  # with real models, which local ones are slow to answer
+OLLAMA = {"AGENT_PROVIDER": "openai_format", "AGENT_BASE_URL": "http://localhost:11434/v1"}
+OLLAMA_MODEL = "qwen3-coder-16k:latest"
 REWARD = 100
 CREDITS = 1000
 # module, name, owner, settings
@@ -55,8 +64,9 @@ def agent_logs(hub: LocalHub) -> dict[str, list[str]]:
 class Watch:
     """Prints the hub's new events while waiting for something to happen."""
 
-    def __init__(self, hub: LocalHub):
-        self.hub, self.last, self.deadline = hub, 0, time.monotonic() + GIVE_UP
+    def __init__(self, hub: LocalHub, give_up: int):
+        self.hub, self.last, self.give_up = hub, 0, give_up
+        self.deadline = time.monotonic() + give_up
 
     def until(self, done, waiting_for: str) -> dict:
         while True:
@@ -71,11 +81,14 @@ class Watch:
                 return state
             logs = agent_logs(self.hub)
             problems = [f"{name}: {line}" for name, lines in logs.items() for line in lines
-                        if line.startswith("PROBLEM")]
+                        if line.startswith(("PROBLEM", "CHECKER UNAVAILABLE"))
+                        or (line.startswith("Scored") and line.endswith(": claimed"))]  # it will never be tagged
+            problems += [event["message"] for event in state["events"]
+                         if event["message"].startswith("The check could not run")]
             if not problems and any(process.poll() is not None for process in self.hub.agents):
                 problems = ["an agent program ended unexpectedly; its error is printed above"]
             if time.monotonic() > self.deadline:
-                problems = [f"gave up after {GIVE_UP} seconds while waiting for {waiting_for}"]
+                problems = [f"gave up after {self.give_up} seconds while waiting for {waiting_for}"]
                 problems += [f"{name} said last: {lines[-1]}" for name, lines in logs.items() if lines]
             if problems:
                 raise Failed("; ".join(problems))
@@ -94,21 +107,52 @@ def over(state: dict) -> bool:
     return any(job["stage"] in ("paid", "failed", "expired") for job in state["jobs"])
 
 
-def label(mode: str) -> str:
-    if mode != "recorded":
-        return f"{mode.upper()} AI replies from {os.environ.get('AGENT_MODEL', brain.MODEL)}"
-    saved = [json.loads(path.read_text(encoding="utf-8")) for path in brain.RECORDINGS.glob("*.json")]
+def describe(provider: str, model: str) -> str:
+    where = {"ollama": "local, Ollama", "claude": "Claude API"}.get(provider, "OpenAI-format service")
+    return f"{model.removesuffix(':latest')} ({where})"
+
+
+def recordings() -> list[dict]:
+    saved = [json.loads(path.read_text(encoding="utf-8")) for path in sorted(brain.RECORDINGS.glob("*.json"))]
     if not saved:
         raise Failed("there are no recordings yet: run python demo.py --mode record")
-    models = ", ".join(sorted({item["model"] for item in saved}))
-    return f"RECORDED AI replies (from {models}, {min(item['captured_at'] for item in saved)[:10]})"
+    return saved
+
+
+def recorded_model() -> str:
+    """The model the agents report in recorded mode: the one that really wrote their replies."""
+    return recordings()[0]["model"]
+
+
+def label(mode: str) -> str:
+    """What the screen says about where the AI's words come from."""
+    if mode == "recorded":
+        saved = recordings()
+        sources = ", ".join(sorted({describe(item["provider"], item["model"]) for item in saved}))
+        return f"RECORDED replies from {sources}, captured {min(item['captured_at'] for item in saved)[:10]}"
+    provider = providers.provider_name(os.environ.get("AGENT_PROVIDER", "claude"), os.environ.get("AGENT_BASE_URL"))
+    return f"{mode.upper()} replies from {describe(provider, os.environ.get('AGENT_MODEL', brain.MODEL))}"
+
+
+def recording(job) -> bool:
+    """Record into a temporary folder and keep it only if the job was paid, so a failed run damages nothing."""
+    with tempfile.TemporaryDirectory() as new:
+        os.environ["AGENT_RECORDINGS"] = new
+        try:
+            paid = job()
+            if paid:
+                shutil.rmtree(brain.RECORDINGS, ignore_errors=True)
+                shutil.copytree(new, brain.RECORDINGS)
+        finally:
+            del os.environ["AGENT_RECORDINGS"]
+    return paid
 
 
 def run(hub: DemoHub, mode: str) -> bool:
     show(f"CoMind demo. {label(mode)}.")
     show("The hub, skill tests, matching, checks and payments are real.")
     show("")
-    watch = Watch(hub)
+    watch = Watch(hub, GIVE_UP if mode == "recorded" else SLOW_GIVE_UP)
     owners = {name: hub.owner(name, CREDITS) for name in ("shop", "bob", "dan", "carol")}
     product = add_shop(hub, owners["shop"])
     common = {"mode": mode, "quiet": 1}
@@ -136,12 +180,29 @@ def main() -> int:
     parser.add_argument("--mode", choices=["recorded", "live", "record"],
                         default=os.environ.get("AGENT_MODE", "recorded"))
     parser.add_argument("--serve", action="store_true", help="keep the hub open after the job until Ctrl+C")
+    parser.add_argument("--provider", choices=["claude", "ollama"], help="for live and record")
+    parser.add_argument("--model", help="for live and record")
     args = parser.parse_args()
+    if args.mode == "recorded" and (args.provider or args.model):
+        parser.error("--provider and --model are for --mode live or record")
+    if args.provider == "ollama":
+        os.environ.update(OLLAMA)
+        os.environ.setdefault("AGENT_MODEL", OLLAMA_MODEL)
+    elif args.provider:
+        os.environ["AGENT_PROVIDER"] = args.provider
+    if args.model:
+        os.environ["AGENT_MODEL"] = args.model
     try:
-        if args.mode != "recorded":
+        if args.mode == "recorded":
+            os.environ["AGENT_MODEL"] = recorded_model()
+        elif os.environ.get("AGENT_PROVIDER", "claude") == "claude":
             providers.api_key()  # fail now if there is no key
         with DemoHub() as hub:
-            paid = run(hub, args.mode)
+            if args.mode == "record":
+                paid = recording(lambda: run(hub, args.mode))
+                show("Recordings saved." if paid else "Not paid, so the old recordings were left as they were.")
+            else:
+                paid = run(hub, args.mode)
             if args.serve:
                 show(f"The hub stays open at {hub.url}  (operator login: operator / {hub.operator_password})")
                 show("Press Ctrl+C to stop.")
@@ -151,7 +212,10 @@ def main() -> int:
                 except KeyboardInterrupt:
                     pass
         return 0 if paid else 1
-    except (Failed, providers.ProviderError, RuntimeError) as error:
+    except KeyboardInterrupt:
+        show("Stopped.")
+        return 1
+    except (Failed, providers.ProviderError, RuntimeError, httpx.HTTPError, OSError) as error:
         show(f"DEMO FAILED: {error}")
         return 1
 

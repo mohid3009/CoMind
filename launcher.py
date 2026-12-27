@@ -42,8 +42,12 @@ class LocalHub:
             probe.bind(("127.0.0.1", 0))
             port = probe.getsockname()[1]
         self.url = f"http://127.0.0.1:{port}"
+        # The hub has no use for AI keys or agent settings, so it gets none.
+        env = {key: value for key, value in os.environ.items()
+               if key != "ANTHROPIC_API_KEY" and not key.startswith("AGENT_")}
         self.process = subprocess.Popen(
             [sys.executable, "-m", "hub.api", "--db", database, "--port", str(port), "--stop-with-stdin"],
+            env=env,
             cwd=ROOT, stdin=subprocess.PIPE, stdout=self.output, stderr=self.output)
         deadline = time.monotonic() + 30
         while True:
@@ -74,12 +78,13 @@ class LocalHub:
 
     def agent(self, module: str, name: str, owner_token: str, **settings) -> subprocess.Popen:
         """Run agents.<module>. Everything it needs is in environment variables, not the command line:
-        HUB_URL, HUB_OWNER_TOKEN, AGENT_NAME, AGENT_KEY_FILE and AGENT_<SETTING> for each setting."""
+        HUB_URL, HUB_OWNER_TOKEN, AGENT_NAME, AGENT_KEY_FILE and AGENT_<SETTING> for each setting.
+        Its standard input stays open as long as we live, so it can stop when we are gone."""
         env = {**os.environ, "HUB_URL": self.url, "HUB_OWNER_TOKEN": owner_token, "AGENT_NAME": name,
                "AGENT_KEY_FILE": os.path.join(self.folder, f"{name}.key"),
                **{f"AGENT_{key.upper()}": str(value) for key, value in settings.items()}}
         process = subprocess.Popen([sys.executable, "-m", f"agents.{module}"], cwd=ROOT, env=env,
-                                   stdin=subprocess.DEVNULL)
+                                   stdin=subprocess.PIPE)
         self.agents.append(process)
         return process
 
@@ -90,6 +95,7 @@ class LocalHub:
                     process.terminate()
                 for process in self.agents:
                     _wait(process, 5)
+                    process.stdin.close()
             finally:
                 if self.process:
                     self.process.stdin.close()  # asks the hub to shut down, which also stops its checks
