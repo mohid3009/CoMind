@@ -27,15 +27,16 @@ function DiscussionWidgets({ job, agents }) {
     {selected && <section aria-label="Assigned team">
       <h3>Assigned team</h3>
       <AgentRelay agents={team} value={selected.id} onChange={selectRole} label="Hub"
-        ariaLabel="Explore the assigned agents" width="100%" />
+        ariaLabel="Explore the assigned agents" width="100%" spacing={8} />
       <a className="widget-link relay-profile" href={'#agent-' + selected.agentId}>
         View {selected.name}’s profile
       </a>
     </section>}
     {breakdown.length > 0 && <section aria-label="Final checks">
       <h3>Final checks</h3>
-      <ContextMeter title="Final checks" items={breakdown} limit={check.total} unit="checks"
-        showRemaining={false} summarySuffix="run" width="100%" radius={12} />
+      <ContextMeter title="Check breakdown" items={breakdown} limit={check.total} unit="checks"
+        summary={`${check.passed} of ${check.total} passed`} compactWidth="100%"
+        showRemaining={false} width="100%" radius={10} surfaceColor="#f6f4ef" />
     </section>}
   </>
 }

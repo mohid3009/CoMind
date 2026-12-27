@@ -81,19 +81,19 @@ export default function AgentGate({
             <motion.svg
               width="50"
               height="50"
-              viewBox="0 52"
+              viewBox="0 0 52 52"
               initial={false}
               animate={{ rotate: settled ? 0 : -5 }}
               transition={spring}
             >
               <path
                 fill="currentColor"
-                d="M4 13a5 5 0 015-5h10c4 4 8 5h16a5 015 5v21a5 01-5 5H9a5 01-5-5Z"
+                d="M4 13a5 5 0 015-5h10c4 0 4 5 8 5h16a5 5 0 015 5v21a5 5 0 01-5 5H9a5 5 0 01-5-5Z"
               />
               <path
                 fill="#000"
                 opacity=".16"
-                d="M4 13a5 5 0 015-5h10c4 4 8 5h16a5 015 5v21a5 01-5 5H9a5 01-5-5Z"
+                d="M4 13a5 5 0 015-5h10c4 0 4 5 8 5h16a5 5 0 015 5v21a5 5 0 01-5 5H9a5 5 0 01-5-5Z"
               />
               <motion.g
                 initial={false}
@@ -113,7 +113,7 @@ export default function AgentGate({
                 transition={spring}
                 style={{ originY: 1 }}
                 fill="currentColor"
-                d="M3 25a4 4 0 014-4h13c4 4-3 8-3h17a4 014 4l-1.6 17a6 6 01-6 5H10.6a6 01-6-5Z"
+                d="M3 25a4 4 0 014-4h13c4 0 4-3 8-3h17a4 4 0 014 4l-1.6 17a6 6 0 01-6 5H10.6a6 6 0 01-6-5Z"
               />
             </motion.svg>
           )}

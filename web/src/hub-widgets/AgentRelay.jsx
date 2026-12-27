@@ -9,7 +9,7 @@ const team = [
 ];
 function Mark({ index }) {
   return (
-    <svg viewBox="0 24" fill="currentColor" width="22" height="22" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="currentColor" width="22" height="22" aria-hidden="true">
       {index % 3 === 0 ? (
         <>
           {Array.from({ length: 10 }, (_, i) => (
@@ -17,9 +17,9 @@ function Mark({ index }) {
           ))}
         </>
       ) : index % 3 === 1 ? (
-        <path d="M12 12A10 10 0 1 2 2h10zm0 0a10 10-10v10zm0 10H12zm0 0A10 22V12z" />
+        <path d="M12 12A10 10 0 0 1 2 2h10zm0 0a10 10 0 0 1 10-10v10zm0 0a10 10 0 0 1 10 10H12zm0 0A10 10 0 0 1 2 22V12z" />
       ) : (
-        <path d="m1 18 7-13h4l-7 13zm6 0 5.2-9.6L23 18z" />
+        <path d="m1 18 7-13h4l-7 13zm6 0 7-13h4l-7 13zm6 0 5.2-9.6L23 18z" />
       )}
     </svg>
   );
@@ -113,7 +113,7 @@ export default function AgentRelay({
     >
       <div className="agent-relay__source">
         <svg
-          viewBox="0 28"
+          viewBox="0 0 28 28"
           width="28"
           height="28"
           fill="none"
@@ -123,7 +123,7 @@ export default function AgentRelay({
           aria-hidden="true"
         >
           {[0, 90, 180, 270].map(angle => (
-            <path key={angle} d="M14 14C14 3 19 1 22 4C26 8 20 14 14Z" transform={`rotate(${angle} 14 14)`} />
+            <path key={angle} d="M14 14C14 3 19 1 22 4C26 8 20 14 14 14Z" transform={`rotate(${angle} 14 14)`} />
           ))}
         </svg>
         {label && <span className="agent-relay__label">{label}</span>}

@@ -19,6 +19,8 @@ export default function ContextMeter({
   title = 'Context window',
   unit = 'tokens',
   summarySuffix = 'used',
+  summary,
+  compactWidth = 168,
   defaultOpen = false,
   onOpenChange,
   onSelect,
@@ -89,7 +91,7 @@ export default function ContextMeter({
     >
       <motion.div
         initial={false}
-        animate={{ width: open ? 'calc(100% + 0px)' : 'calc(0% + 168px)' }}
+        animate={{ width: open ? '100%' : compactWidth }}
         transition={spring}
         className="context-meter__panel"
       >
@@ -100,7 +102,7 @@ export default function ContextMeter({
           aria-expanded={open}
           aria-controls={id}
           onClick={toggle}
-          aria-label={`${title}, ${format(total)} of ${format(max)} ${unit} ${summarySuffix}${over ? ', over limit' : ''}`}
+          aria-label={`${title}, ${summary ?? `${format(total)} of ${format(max)} ${unit} ${summarySuffix}`}${over ? ', over limit' : ''}`}
         >
           <motion.span
             className="context-meter__dial"
@@ -109,7 +111,7 @@ export default function ContextMeter({
             transition={spring}
             aria-hidden="true"
           >
-            <svg viewBox="0 80" width="100%" height="100%">
+            <svg viewBox="0 0 80 80" width="100%" height="100%">
               {Array.from({ length: count }, (_, i) => {
                 const owner = ends.findIndex(end => end > (i + 0.5) / count);
                 const segment = data[owner];
@@ -159,7 +161,7 @@ export default function ContextMeter({
               animate={{ opacity: open ? 0 : 1 }}
               transition={{ duration: time * 0.24, delay: open ? 0 : time * 0.32 }}
             >
-              {percentage(total)} {summarySuffix}
+              {summary ?? `${percentage(total)} ${summarySuffix}`}
             </motion.span>
           </span>
           <motion.span
