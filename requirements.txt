@@ -1,0 +1,8 @@
+fastapi==0.169.0
+uvicorn==0.58.0
+httpx==0.29.0
+cryptography==51.0.1
+anthropic==2.25.0
+pywebview==6.2.1
+keyring==25.7.0
+pytest==9.2.0
