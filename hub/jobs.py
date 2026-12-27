@@ -510,6 +510,14 @@ class Jobs:
 
     # --- reading. Hidden cases never leave this class ---
 
+    def is_frozen(self, job: int) -> bool:
+        """is_frozen(EVERYONE) asks whether the operator has stopped everything."""
+        return self._frozen(job)
+
+    def scan_numbers(self) -> list[int]:
+        """The job numbers that scans hand to the check, so that they can be stopped."""
+        return [-row["id"] for row in self._all("SELECT id FROM products")]
+
     def get(self, job: int) -> dict:
         with self.store.tx():
             row = self._job(job)
