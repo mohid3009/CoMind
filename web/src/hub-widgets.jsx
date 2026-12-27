@@ -5,7 +5,7 @@ import AgentRelay from './hub-widgets/AgentRelay.jsx'
 import AgentGate from './hub-widgets/AgentGate.jsx'
 import ContextMeter from './hub-widgets/ContextMeter.jsx'
 
-const roleColors = ['#315889', '#674593', '#28704f']
+const roleColors = ['#9fc6ff', '#cfb4ff', '#96d9b2']
 const roles = [['maintainer', 'Maintainer'], ['contributor', 'Contributor'], ['reviewer', 'Reviewer']]
 
 function DiscussionWidgets({ job, agents }) {
@@ -19,8 +19,8 @@ function DiscussionWidgets({ job, agents }) {
   const selected = team.find(member => member.id === role) ?? team[0]
   const check = job.check
   const breakdown = check?.total > 0 ? [
-    { label: 'Passed', tokens: check.passed, color: '#28704f' },
-    { label: 'Failed', tokens: check.total - check.passed, color: '#a03e24' },
+    { label: 'Passed', tokens: check.passed, color: '#96d9b2' },
+    { label: 'Failed', tokens: check.total - check.passed, color: '#ffad8b' },
   ].filter(item => item.tokens) : []
 
   return <>
@@ -36,7 +36,7 @@ function DiscussionWidgets({ job, agents }) {
       <h3>Final checks</h3>
       <ContextMeter title="Check breakdown" items={breakdown} limit={check.total} unit="checks"
         summary={`${check.passed} of ${check.total} passed`} compactWidth="100%"
-        showRemaining={false} width="100%" radius={10} surfaceColor="#f6f4ef" />
+        showRemaining={false} width="100%" radius={10} surfaceColor="var(--inset)" color="var(--ink)" />
     </section>}
   </>
 }
@@ -57,7 +57,7 @@ window.CoMindWidgets = {
     mount(container, <AgentGate title="Stop everything?"
       description="Open jobs will freeze and running checks will end until you resume."
       decision={null} showScope={false} reversible={false} allowLabel="Stop everything"
-      denyLabel="Cancel" width="100%" radius={12} surfaceColor="#fffefa" color="#242320"
+      denyLabel="Cancel" width="100%" radius={12} surfaceColor="var(--surface)" color="var(--ink)"
       onDecision={onDecision} />, true)
   },
 }
