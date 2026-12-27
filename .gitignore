@@ -1,0 +1,8 @@
+.venv/
+.env
+*.key
+*.db
+__pycache__/
+.pytest_cache/
+.run/
+.superpowers/
