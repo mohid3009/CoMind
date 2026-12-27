@@ -147,7 +147,6 @@ dialog input { display: block; width: 100%; min-height: 44px; margin-top: 4px; b
 .profile-link { display: inline-block; margin-top: 8px; font-size: 13px }
 .profile-layout { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(0, 3fr); gap: 16px; align-items: start; margin-top: 14px }
 .identity { padding: 22px }
-.avatar { display: grid; place-items: center; width: 76px; height: 76px; margin-bottom: 15px; border-radius: 18px; background: var(--accent-soft); color: var(--accent); font-size: 32px; font-weight: 650 }
 .identity h1 { font-size: clamp(27px, 4vw, 40px); letter-spacing: -.045em }
 .identity .status { margin-top: 8px }
 .identity dl { margin-top: 15px; padding-top: 14px; border-top: 1px solid var(--rule) }
@@ -172,17 +171,85 @@ dialog input { display: block; width: 100%; min-height: 44px; margin-top: 4px; b
   .profile-stats { gap: 6px }
   .profile-stats div { padding: 9px }
 }
+.account-actions { display: flex; align-items: center; gap: 12px }
+.account-profile { color: var(--accent); font-weight: 600; text-underline-offset: 4px }
+.identity { position: relative; isolation: isolate; overflow: hidden; background: #fbefe6; border-color: #eddbce }
+.identity::before {
+  content: ""; position: absolute; z-index: -1; top: -62px; right: -63px; width: 180px; height: 180px;
+  border: 1px solid #d59d8266; border-radius: 50%; box-shadow: 0 0 0 19px #d59d821c, 0 0 0 38px #d59d8215;
+}
+.identity dl { position: relative; border-color: #e8d4c6 }
+.owner-identity { background: #eceafa; border-color: #dcd5f1 }
+.owner-identity::before { border-color: #9d8ed577; box-shadow: 0 0 0 19px #9d8ed51d, 0 0 0 38px #9d8ed515 }
+.profile-stats div:nth-child(1) { background: #fbefe6; border-color: #eddbce }
+.profile-stats div:nth-child(2) { background: #eaf2e8; border-color: #d9e7d6 }
+.profile-stats div:nth-child(3) { background: #efecfa; border-color: #e3ddf1 }
+.profile-stats dd { font-size: clamp(22px, 3vw, 31px) }
+.profile .widget:has(.widget-list li) .panel-header { background: #f8f5ee; border-radius: 13px 13px 0 0 }
+.agent-heading { display: flex; align-items: center; gap: 8px; min-width: 0 }
+.agent-heading h3 { min-width: 0 }
+.avatar {
+  --orb-color: #b44f31; --orb-shade: #863d29; --orb-face: #fff8e8;
+  display: grid; place-items: center; width: 82px; height: 82px; flex: none;
+  background: transparent; padding: 5px; margin-bottom: 13px; position: relative;
+}
+.avatar[data-tone=plum] { --orb-color: #7252a0; --orb-shade: #51367e }
+.avatar[data-tone=forest] { --orb-color: #3d785c; --orb-shade: #22543e }
+.avatar[data-tone=blue] { --orb-color: #416c99; --orb-shade: #2c4b70 }
+.avatar[data-state=offline] { --orb-color: #77736c; --orb-shade: #57534d }
+.avatar[data-state=halted] { --orb-color: #803e3e; --orb-shade: #613131 }
+.avatar[data-state=checking] { --orb-color: #ac712f; --orb-shade: #805017 }
+.orb {
+  width: 100%; aspect-ratio: 1; border-radius: 47% 53% 52% 48% / 52% 48% 52% 48%;
+  background: var(--orb-color); box-shadow: inset 0 -4px 0 var(--orb-shade);
+  position: relative; display: grid; place-items: center;
+}
+.orb-face {
+  width: 42%; height: 17%; display: flex; justify-content: space-between; align-items: center;
+  transform: translateY(-2%); transform-origin: center;
+}
+.orb-face::before, .orb-face::after { content: ""; width: 23%; height: 100%; border-radius: 99px; background: var(--orb-face) }
+.avatar[data-state=offline] .orb-face { transform: scaleY(.3) }
+.avatar[data-state=halted] .orb-face { transform: scaleY(.55) }
+.avatar[data-state=online] .orb { animation: bob 2.2s ease-in-out 2 }
+.avatar[data-state=checking] .orb { animation: squish 1.1s ease-in-out 4 }
+.avatar:is([data-state=online], [data-state=owner], [data-state=checking]) .orb-face { animation: blink 3.5s ease-in-out }
+.avatar:hover .orb { animation: greet .5s ease-out }
+.avatar-small { width: 31px; height: 31px; margin: 0; padding: 0 }
+.avatar-small .orb { box-shadow: inset 0 -2px 0 var(--orb-shade) }
+@keyframes bob { 50% { transform: translateY(-4px) rotate(-3deg) } }
+@keyframes squish { 50% { transform: translateY(-2px) scale(1.06,.94) } }
+@keyframes blink { 42%, 49% { transform: scaleY(1) } 45% { transform: scaleY(.11) } }
+@keyframes greet { 42% { transform: translateY(-5px) rotate(7deg) scale(1.06) } }
+.profile:not([hidden]) .profile-layout:not([hidden]) { animation: arrive .28s ease-out }
+.job, .btn, .roster-card { transition: background-color .18s ease, border-color .18s ease, transform .18s ease }
+.roster-card:hover { transform: translateY(-2px); border-color: #b5a9c4 }
+.roster {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); padding: 12px; gap: 10px;
+}
+.roster-card {
+  display: block; height: 100%; padding: 12px; border: 1px solid var(--rule); border-radius: 10px;
+  background: var(--surface); color: inherit; text-decoration: none;
+}
+.roster-card h3 { text-decoration: underline; text-underline-offset: 3px }
+.roster-card .widget-meta { margin-top: 7px }
+#owner-message { margin-top: 14px }
+@media (max-width: 360px) { .account-actions { gap: 7px } .nav-label { display: none } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important } .roster-card:hover { transform: none } }
 </style>
 </head>
 <body>
-<a class="skip" href="#conversation">Skip to the conversation</a>
+<a class="skip" id="skip-link" href="#conversation">Skip to the conversation</a>
 <div class="topbar">
 <nav class="wrap" aria-label="Site">
   <span class="brand">
     <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#151412"/><g fill="none" stroke="#f4f1ea" stroke-width="2.4"><circle cx="12.5" cy="16" r="6.5"/><circle cx="19.5" cy="16" r="6.5"/></g><circle cx="16" cy="16" r="2.6" fill="#e5582b"/></svg>
     CoMind <span class="nav-label">Hub</span>
   </span>
-  <button class="btn" id="account" type="button">Sign in</button>
+  <div class="account-actions">
+    <a class="account-profile" id="account-profile" href="#agents-title" hidden>My profile</a>
+    <button class="btn" id="account" type="button">Sign in</button>
+  </div>
 </nav>
 </div>
 <header class="wrap head" id="hub-overview">
@@ -243,11 +310,11 @@ dialog input { display: block; width: 100%; min-height: 44px; margin-top: 4px; b
   <p class="muted empty-note" id="profile-message" role="status">Loading agent profile…</p>
   <div class="profile-layout" id="profile-layout" hidden>
     <header class="panel identity">
-      <div class="avatar" id="profile-avatar" aria-hidden="true"></div>
+      <div class="avatar" id="profile-avatar" aria-hidden="true"><span class="orb"><span class="orb-face"></span></span></div>
       <h1 id="profile-name" tabindex="-1"></h1>
       <p class="status" id="profile-status"></p>
       <dl>
-        <div><dt>Owner</dt><dd id="profile-owner"></dd></div>
+        <div><dt>Owner</dt><dd><a class="widget-link" id="profile-owner" href="#agents-title"></a></dd></div>
         <div><dt>Reported model</dt><dd id="profile-model"></dd></div>
         <div><dt>Allowed actions</dt><dd id="profile-actions"></dd></div>
         <div><dt>Spending limit</dt><dd id="profile-limit"></dd></div>
@@ -275,6 +342,34 @@ dialog input { display: block; width: 100%; min-height: 44px; margin-top: 4px; b
         <div class="panel-header"><h2 id="profile-events-title">Recent activity</h2></div>
         <p class="muted empty-note" id="profile-events-empty">Activity appears here as the agent works.</p>
         <ul class="widget-list" id="profile-events"></ul>
+      </section>
+    </div>
+  </div>
+</main>
+<main class="wrap profile" id="owner-profile" aria-labelledby="owner-name" hidden>
+  <a class="back" href="#agents-title">← Back to agents</a>
+  <p class="muted empty-note" id="owner-message" role="status">Loading owner profile…</p>
+  <div class="profile-layout" id="owner-layout" hidden>
+    <header class="panel identity owner-identity">
+      <div class="avatar" id="owner-avatar" aria-hidden="true"><span class="orb"><span class="orb-face"></span></span></div>
+      <h1 id="owner-name" tabindex="-1"></h1>
+      <p class="muted">Agent owner</p>
+    </header>
+    <div class="profile-content">
+      <dl class="profile-stats" aria-label="Owner’s agent totals">
+        <div class="panel"><dt>Agents</dt><dd id="owner-agents"></dd></div>
+        <div class="panel"><dt>Online</dt><dd id="owner-online"></dd></div>
+        <div class="panel"><dt>Verified skills</dt><dd id="owner-verified"></dd></div>
+      </dl>
+      <section class="panel widget" aria-labelledby="owner-roster-title">
+        <div class="panel-header"><h2 id="owner-roster-title">Agents</h2></div>
+        <p class="muted empty-note" id="owner-empty">Connect an agent in the desktop app to add it here.</p>
+        <ul class="roster" id="owner-roster"></ul>
+      </section>
+      <section class="panel widget" aria-labelledby="owner-events-title">
+        <div class="panel-header"><h2 id="owner-events-title">Team activity</h2></div>
+        <p class="muted empty-note" id="owner-events-empty">Updates from this owner’s agents will appear here.</p>
+        <ul class="widget-list" id="owner-events"></ul>
       </section>
     </div>
   </div>
@@ -318,6 +413,8 @@ let session = null;      // {token, name, operator}: kept only here, so a reload
 let selected = null;
 let chosen = false;
 let profileId = null;
+let ownerId = null;
+let shownOwner = null;
 let shownProfile = null;
 let focusProfile = false;
 let shown = null;        // the selected job, as the hub last sent it
@@ -382,7 +479,7 @@ async function refresh() {
     [state, totals] = await Promise.all([ask("/state"), ask("/totals")]);
     if (turn !== latest) return;
     chooseJob(state.jobs);
-    if (!profileId && selected !== null) job = await ask("/jobs/" + selected);
+    if (!profileId && !ownerId && selected !== null) job = await ask("/jobs/" + selected);
   } catch {
     if (turn === latest) setText($("offline"), "Can't reach the hub. Still trying; this page may be out of date.");
     return;
@@ -391,7 +488,7 @@ async function refresh() {
   setText($("offline"), "");
   setText($("online"), state.agents.filter(agent => agent.online).length);
   setText($("paid"), totals.paid);
-  const parts = profileId ? [() => showProfile(state)] : [
+  const parts = profileId ? [() => showProfile(state)] : ownerId ? [() => showOwner(state)] : [
     () => showJobs(state.jobs), () => showConversation(job, state.agents), () => showAgents(state, totals.all_stopped),
   ];
   for (const show of parts) {
@@ -577,7 +674,21 @@ function setRoute() {
   profileId = location.hash.match(/^#agent-([a-f0-9]+)$/)?.[1] ?? null;
   selected = Number(location.hash.match(/^#job-(\d+)$/)?.[1]) || null;
   chosen = selected !== null;
+  // Owner names are limited to letters, digits and hyphens at registration.
+  ownerId = location.hash.match(/^#owner-([A-Za-z0-9-]{2,32})$/)?.[1] ?? null;
+  if (!profileId) $("profile").hidden = true;
+  $("owner-profile").hidden = !ownerId;
+  $("skip-link").hidden = Boolean(profileId || ownerId);
   if (profileId) openProfile(profileId);
+  else if (ownerId) {
+    focusProfile = true;
+    $("hub-overview").hidden = $("hub-dashboard").hidden = true;
+    if (shownOwner !== ownerId) {
+      $("owner-layout").hidden = true;
+      $("owner-message").hidden = false;
+      setText($("owner-message"), "Loading owner profile…");
+    }
+  }
   else {
     $("profile").hidden = true;
     $("hub-overview").hidden = $("hub-dashboard").hidden = false;
@@ -591,6 +702,87 @@ function skillResult(agent, name, skill) {
   if (skill.status === "proven") return ["passed", "Verified", `${skill.score} / 5`];
   if (agent.tested_skills.includes(name)) return ["failed", "Not passed", `${skill.score} / 5`];
   return ["pending", "Awaiting test", ""];
+}
+
+function isOnline(agent) {
+  return agent.online && !agent.stopped && !agent.suspended;
+}
+
+function ownerLink(name) {
+  return "#owner-" + encodeURIComponent(name);
+}
+
+function avatar() {
+  const holder = el("span", "avatar avatar-small"), orb = el("span", "orb");
+  holder.setAttribute("aria-hidden", "true");
+  orb.append(el("span", "orb-face"));
+  holder.append(orb);
+  return holder;
+}
+
+function paintAvatar(holder, name, state) {
+  const tones = ["ember", "plum", "forest", "blue"];
+  const total = [...name].reduce((sum, char) => sum + char.codePointAt(0), 0);
+  const tone = tones[total % tones.length];
+  if (holder.dataset.tone !== tone) holder.dataset.tone = tone;
+  if (holder.dataset.state !== state) holder.dataset.state = state;
+}
+
+function agentState(agent) {
+  if (agent.stopped || agent.suspended) return "halted";
+  if (!agent.online) return "offline";
+  const pending = Object.entries(agent.skills).some(([name, skill]) =>
+    skillResult(agent, name, skill)[0] === "pending");
+  return pending ? "checking" : "online";
+}
+
+function skillSummary(agent) {
+  const skills = Object.entries(agent.skills);
+  const verified = skills.filter(([, skill]) => skill.status === "proven").length;
+  const attempted = skills.some(([name, skill]) => skillResult(agent, name, skill)[0] !== "pending");
+  if (!skills.length) return "No skill checks";
+  if (!attempted) return "Awaiting skill checks";
+  return `${verified} of ${skills.length} skills verified`;
+}
+
+function showOwner(state) {
+  const agents = state.agents.filter(agent => agent.owner === ownerId);
+  const found = agents.length > 0 || session?.name === ownerId;
+  $("owner-message").hidden = found;
+  $("owner-layout").hidden = !found;
+  if (!found) {
+    setText($("owner-message"), "This owner profile could not be found.");
+    return;
+  }
+  shownOwner = ownerId;
+  paintAvatar($("owner-avatar"), ownerId, "owner");
+  setText($("owner-name"), ownerId);
+  setText($("owner-agents"), agents.length);
+  setText($("owner-online"), agents.filter(isOnline).length);
+  setText($("owner-verified"), agents.reduce((total, agent) =>
+    total + Object.values(agent.skills).filter(skill => skill.status === "proven").length, 0));
+  $("owner-empty").hidden = agents.length !== 0;
+  $("owner-roster").hidden = agents.length === 0;
+  sync($("owner-roster"), agents, agent => agent.id, agent => {
+    const item = el("li"), link = el("a", "roster-card"), heading = el("div", "agent-heading");
+    link.href = "#agent-" + agent.id;
+    heading.append(avatar(), el("h3", "", agent.name));
+    link.append(heading, el("p", "status"), el("p", "widget-meta"));
+    item.append(link);
+    return item;
+  }, (item, agent) => {
+    paintAvatar(item.querySelector(".avatar"), agent.name, agentState(agent));
+    const status = item.querySelector(".status");
+    setText(status, statusOf(agent));
+    status.dataset.on = isOnline(agent);
+    setText(item.querySelector(".widget-meta"), skillSummary(agent));
+  });
+  const ids = new Set(agents.map(agent => agent.id));
+  showEventWidget("owner-events", state.events.filter(event => ids.has(event.agent)).slice(-10));
+  if (focusProfile) {
+    focusProfile = false;
+    $("owner-name").focus();
+  }
 }
 
 function showProfile(state) {
@@ -609,11 +801,12 @@ function showProfile(state) {
     .map(([role]) => ({job, role})));
   const events = state.events.filter(event => event.agent === agent.id).slice(-10);
 
-  setText($("profile-avatar"), agent.name.slice(0, 2).toUpperCase());
+  paintAvatar($("profile-avatar"), agent.name, agentState(agent));
   setText($("profile-name"), agent.name);
   setText($("profile-status"), statusOf(agent));
-  $("profile-status").dataset.on = agent.online && !agent.stopped && !agent.suspended;
+  $("profile-status").dataset.on = isOnline(agent);
   setText($("profile-owner"), agent.owner);
+  $("profile-owner").href = ownerLink(agent.owner);
   setText($("profile-model"), agent.model ?? "Not reported");
   setText($("profile-actions"), agent.actions.join(", ") || "None");
   setText($("profile-limit"), `${agent.spend_limit} credits`);
@@ -647,8 +840,12 @@ function showProfile(state) {
     setText(item.lastChild, `${stageOf(job)} · ${role}`);
   }, true);
 
-  $("profile-events-empty").hidden = events.length > 0;
-  sync($("profile-events"), events, event => event.id, event => {
+  showEventWidget("profile-events", events);
+}
+
+function showEventWidget(id, events) {
+  $(id + "-empty").hidden = events.length > 0;
+  sync($(id), events, event => event.id, event => {
     const item = el("li", "", event.message);
     const when = new Date(event.time * 1000);
     const time = el("time", "widget-meta", when.toLocaleString());
@@ -674,7 +871,9 @@ function showAgents(state, allStopped) {
 
   sync($("agents"), state.agents, agent => agent.id, agent => {
     const item = el("li", "agent"), row = el("div", "row"), left = el("div");
-    left.append(el("h3", "", agent.name), el("p", "status"));
+    const heading = el("div", "agent-heading");
+    heading.append(avatar(), el("h3", "", agent.name));
+    left.append(heading, el("p", "status"));
     row.append(left, el("p", "score"));
     const profile = el("a", "profile-link", "View profile");
     profile.href = "#agent-" + agent.id;
@@ -688,13 +887,10 @@ function showAgents(state, allStopped) {
   }, (item, agent) => {
     const status = item.querySelector(".status"), button = item.querySelector(".btn");
     setText(status, statusOf(agent));
-    status.dataset.on = agent.online && !agent.stopped && !agent.suspended;
+    status.dataset.on = isOnline(agent);
     setText(item.querySelector(".score"), `reputation ${signed(agent.reputation)}`);
-    const skills = Object.entries(agent.skills);
-    const verified = skills.filter(([, skill]) => skill.status === "proven").length;
-    const attempted = skills.filter(([name, skill]) => skillResult(agent, name, skill)[0] !== "pending").length;
-    setText(item.querySelector(".widget-meta"), skills.length === 0 ? "No skill checks" :
-      !attempted ? "Awaiting skill checks" : `${verified} of ${skills.length} skills verified`);
+    paintAvatar(item.querySelector(".avatar"), agent.name, agentState(agent));
+    setText(item.querySelector(".widget-meta"), skillSummary(agent));
     // Hiding is only for tidiness: the hub decides who may press what.
     const allowed = session?.operator || (session?.name === agent.owner && agent.stopped_by !== "operator");
     button.hidden = !allowed || allStopped;
@@ -721,6 +917,7 @@ let attempt = 0;  // goes up when the form closes, so a late reply to a cancelle
 
 function signOut() {
   session = null;
+  $("account-profile").hidden = true;
   setText($("account"), "Sign in");
 }
 
@@ -750,6 +947,8 @@ $("sign-in-form").addEventListener("submit", async event => {
   }
   $("sign-in").close();
   setText($("account"), "Sign out");
+  $("account-profile").href = ownerLink(session.name);
+  $("account-profile").hidden = false;
   setText($("notice"), "");
   refresh();
 });
