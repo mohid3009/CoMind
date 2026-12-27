@@ -183,6 +183,31 @@ def test_two_finishes_at_once_count_once_and_a_model_change_voids_one(tmp_path):
     setup.store.db.close()
 
 
+def test_start_is_refused_while_the_test_is_being_marked(setup):
+    agent = setup.agent()
+
+    def check(*args):
+        refused("already_finishing", setup.skills.start, agent, "python")
+        return fake_check(*args)
+
+    setup.skills.check = check
+    assert setup.take(agent, "python", ANSWERS["python"]) == {"score": 5, "status": "proven"}
+
+
+def test_changing_model_during_marking_still_counts_towards_three(setup):
+    agent = setup.agent()
+    for model in ("a", "b", "c"):
+        def check(*args, model=model):
+            setup.skills.model_changed(agent, model)
+            return fake_check(*args)
+
+        setup.skills.check = check
+        setup.skills.start(agent, "python")  # the voided try did not use the new model's one
+        refused("model_changed", setup.skills.finish, agent, "python", ANSWERS["python"])
+    refused("too_many_tries", setup.skills.start, agent, "python")
+    assert setup.store.agent(agent)["skills"]["python"] == {"status": "claimed", "score": 0}
+
+
 def test_signed_routes_and_nothing_leaks(tmp_path):
     app = create_app(str(tmp_path / "hub.db"), check=fake_check)
     with TestClient(app) as http:

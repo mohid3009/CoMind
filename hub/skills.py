@@ -48,13 +48,15 @@ class Skills:
     def start(self, agent: str, skill: str) -> list[dict]:
         """The questions, without hidden cases or answers. Their order never changes."""
         with self.store.tx():
+            if (agent, skill) in self.finishing:  # a new start would throw the marking away
+                raise Refused("already_finishing", "This test is already being marked")
             self._may_take(agent, skill)
             self.started[agent, skill] = object()
         shown = ("function", "rule", "example") if skill == "python" else ("rule", "code")
         return [{key: question[key] for key in shown} for question in TESTS[skill]]
 
     def finish(self, agent: str, skill: str, answers: list[str]) -> dict:
-        """Mark the answers. Only a test that gets marked uses up the try."""
+        """Mark the answers. A test that could not be marked does not use up the try."""
         key = (agent, skill)
         with self.store.tx():
             self._may_take(agent, skill)
@@ -74,15 +76,18 @@ class Skills:
             score = self._score(skill, answers)  # outside tx(): the checks take a while
             status = "proven" if score >= PASS else "claimed"
             with self.store.tx() as db:
-                if self.started.get(key) is not marker:
-                    raise Refused("model_changed", "The model changed during the test: start again")
-                db.execute("INSERT INTO skill_tries VALUES (?, ?, ?, 1)", (agent, skill, self.now()))
-                self.store.set_skill(agent, skill, status, score)
-                name = self.store.agent(agent)["name"]
-                self.store.event("skill", f"{name} scored {score} of 5 on the {skill} test: {status}", agent)
-                del self.started[key]
+                voided = self.started.get(key) is not marker  # only a model change does that now
+                # A voided try counts towards the three, but is not the new model's one try.
+                db.execute("INSERT INTO skill_tries VALUES (?, ?, ?, ?)", (agent, skill, self.now(), not voided))
+                if not voided:
+                    self.store.set_skill(agent, skill, status, score)
+                    name = self.store.agent(agent)["name"]
+                    self.store.event("skill", f"{name} scored {score} of 5 on the {skill} test: {status}", agent)
+                    del self.started[key]
         finally:
             self.finishing.discard(key)
+        if voided:  # raised out here, so the try is already saved
+            raise Refused("model_changed", "The model changed during the test: start again")
         return {"score": score, "status": status}
 
     def _score(self, skill: str, answers: list[str]) -> int:
