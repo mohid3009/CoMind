@@ -4,9 +4,11 @@ Run with: python -m hub.api --db hub.db --port 8000
 """
 import argparse
 import asyncio
+import base64
 import hashlib
 import logging
 import os
+import pathlib
 import re
 import threading
 from contextlib import asynccontextmanager
@@ -15,7 +17,7 @@ from typing import Annotated, Any, Literal
 import uvicorn
 from fastapi import BackgroundTasks, Depends, FastAPI, Path, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.exceptions import HTTPException
 
@@ -36,6 +38,24 @@ STATUS = {  # every other refusal is 409
     **dict.fromkeys(("stopped", "suspended", "operator_only", "not_your_agent", "not_your_product",
                      "not_allowed", "not_assigned", "not_maintainer", "stopped_by_operator"), 403),
     **dict.fromkeys(("no_agent", "no_job", "no_product", "no_owner"), 404),
+}
+
+
+PAGE = (pathlib.Path(__file__).parent / "page.html").read_text(encoding="utf-8")
+
+
+def inline_hash(tag: str) -> str:
+    """Lets the browser run the page's own <script> or <style>, and nothing that was slipped in."""
+    text = re.search(f"<{tag}>(.*?)</{tag}>", PAGE, re.DOTALL)[1]
+    return f"'sha256-{base64.b64encode(hashlib.sha256(text.encode()).digest()).decode()}'"
+
+
+PAGE_HEADERS = {
+    "Content-Security-Policy": f"default-src 'none'; script-src {inline_hash('script')}; "
+                               f"style-src {inline_hash('style')}; img-src data:; connect-src 'self'; "
+                               "base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
 }
 
 
@@ -369,11 +389,26 @@ def create_app(db: str, check=run_check) -> FastAPI:
                 totals[account] = abs(amount)
         return totals
 
+    # --- the website ---
+
+    @app.get("/")
+    def page():
+        return HTMLResponse(PAGE, headers=PAGE_HEADERS)
+
+    @app.get("/totals")
+    def totals():
+        """What the page needs beyond /state. Paid means earned by the work: not deposits or refunds."""
+        with store.tx() as database:
+            paid = database.execute("SELECT COALESCE(SUM(amount), 0) FROM payments "
+                                    "WHERE why IN ('the fix passed', 'correct review')").fetchone()[0]
+        return {"paid": paid, "all_stopped": halted()}
+
     # --- people ---
 
     @app.post("/login")
     def login(body: Login):
-        return {"token": store.login(body.name, body.password)}
+        token = store.login(body.name, body.password)
+        return {"token": token, **store.owner_for_token(token)}
 
     @app.post("/owners", dependencies=[Depends(operator)])
     def add_owner(body: NewOwner):

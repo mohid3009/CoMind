@@ -20,6 +20,7 @@ class LocalHub:
 
     url: str
     operator_token: str
+    output = None  # a file for the hub's own messages; None shows them
 
     def __enter__(self):
         self.agents, self.process = [], None
@@ -43,7 +44,7 @@ class LocalHub:
         self.url = f"http://127.0.0.1:{port}"
         self.process = subprocess.Popen(
             [sys.executable, "-m", "hub.api", "--db", database, "--port", str(port), "--stop-with-stdin"],
-            cwd=ROOT, stdin=subprocess.PIPE)
+            cwd=ROOT, stdin=subprocess.PIPE, stdout=self.output, stderr=self.output)
         deadline = time.monotonic() + 30
         while True:
             if self.process.poll() is not None or time.monotonic() > deadline:
