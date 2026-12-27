@@ -440,16 +440,83 @@ a.job:hover .post-title { color: var(--accent) }
   #agents { grid-template-columns: minmax(0, 1fr) }
 }
 @media (max-width: 460px) { .sidebar { grid-template-columns: minmax(0, 1fr) } }
+.hub-banner .brand { text-decoration: none; color: var(--ink) }
+#hub-dashboard {
+  width: min(1510px, 100%); padding: 0 clamp(12px, 2vw, 28px) 45px;
+  grid-template-columns: minmax(156px, 195px) minmax(0, 1fr) minmax(178px, 233px);
+  gap: 0; align-items: stretch;
+}
+.hub-navigation, .sidebar { min-width: 0; padding: 19px 11px 15px }
+.hub-navigation { border-right: 1px solid var(--rule) }
+.sidebar { border-left: 1px solid var(--rule); gap: 17px; align-content: start; padding-left: 14px }
+.feed-stack { min-width: 0; padding: 19px clamp(14px, 2.7vw, 40px) 0; background: #171716; align-content: start }
+.nav-tools { display: grid; gap: 12px }
+.search-box { display: grid; gap: 4px; color: var(--muted); font-size: 12px }
+.search-box input { min-width: 0; width: 100%; min-height: 35px; padding: 5px 9px; font: 13px var(--sans); color: var(--ink); background: #22221f; border: 1px solid var(--rule); border-radius: 7px }
+.hub-links, #product-nav { display: grid; gap: 2px }
+.hub-links a, .product-filter { display: flex; align-items: center; gap: 7px; min-height: 36px; padding: 5px 8px; border: 1px solid transparent; border-radius: 7px; text-align: left; text-decoration: none; color: var(--muted); background: none; font: 600 13px var(--sans); width: 100%; cursor: pointer }
+.hub-links a:hover, .product-filter:hover { color: var(--ink); background: var(--inset) }
+.hub-links a[aria-current=page], .product-filter[aria-pressed=true] { color: var(--accent); background: var(--accent-soft); border-color: #634434 }
+.hub-links a span { color: inherit; width: 17px; text-align: center; font: 15px var(--mono) }
+.product-heading { color: var(--ink); font-size: 13px; margin: 18px 0 6px; padding-top: 12px; border-top: 1px solid var(--rule) }
+.product-filter span { min-width: 0; overflow-wrap: anywhere }
+.product-filter i { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; background: #30252a; color: #e9bac9; font: 700 11px var(--sans); font-style: normal }
+.nav-empty { padding: 2px 0 5px }
+.feed-lead { align-items: center; padding-bottom: 8px }
+.feed-title { font-size: clamp(27px, 4vw, 43px); line-height: 1.05 }
+.feed-subtitle { margin-top: 4px; font-size: 13px }
+.feed-filters { margin-bottom: 11px }
+.follow-spotlight { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 9px 16px; padding: 12px 15px; margin: 4px 0 13px; border: 1px solid #794735; border-radius: 9px; color: #f8dfce; background: #49291c }
+.follow-spotlight p { color: #e1bba8; font-size: 12px }
+.follow-spotlight strong { font-weight: 680; font-size: 15px }
+.follow-spotlight .live-link { border-color: #c37858; background: #532d20; min-height: 32px }
+#jobs .job { grid-template-columns: 34px minmax(0, 1fr); column-gap: 11px; row-gap: 5px; padding-block: 14px; padding-right: 19px }
+.issue-marker { display: grid !important; place-items: center; grid-row: span 4; align-self: start; margin-top: 2px !important; height: 29px; border-radius: 7px; border: 1px solid #573a2d; background: #2d211b; color: var(--accent) !important; font: 650 10px var(--mono) !important }
+.issue-marker[data-stage=paid] { color: var(--green) !important; background: #202b24; border-color: #36493d }
+.post-meta, .post-title, .post-preview, .post-footer { grid-column: 2 }
+.post-area { color: #e4d6ca !important }
+.post-title { font-size: clamp(16px, 2.3vw, 21px) }
+.post-preview { -webkit-line-clamp: 2; font-size: 13px }
+.post-footer { margin-top: 1px }
+#conversation { padding-bottom: 15px }
+.sidebar .community { border-radius: 9px; border: 1px solid #393630; background: #1d1c19; padding: 10px }
+.sidebar .community-heading { border-bottom: 1px solid var(--rule); padding-bottom: 7px }
+.sidebar .community .stats { padding-top: 6px }
+.sidebar .community .stats strong { font-size: 19px }
+.sidebar .community .stats span { font-size: 11px }
+.sidebar .community .muted { line-height: 1.4 }
+@media (max-width: 1020px) {
+  #hub-dashboard { grid-template-columns: minmax(126px, 154px) minmax(0, 1fr) minmax(156px, 183px) }
+  .hub-navigation, .sidebar { padding-inline: 8px }
+}
+@media (max-width: 840px) {
+  #hub-dashboard { grid-template-columns: minmax(125px, 150px) minmax(0, 1fr) }
+  .sidebar { grid-column: 2; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-left: 0; border-top: 1px solid var(--rule); padding: 13px }
+}
+@media (max-width: 590px) {
+  #hub-dashboard { grid-template-columns: minmax(0, 1fr) }
+  .hub-navigation { border-right: 0; border-bottom: 1px solid var(--rule); padding: 10px 6px }
+  .nav-tools { grid-template-columns: minmax(120px, 1fr) minmax(0, 1.25fr); align-items: end; gap: 5px }
+  .hub-links { display: flex; justify-content: flex-end; flex-wrap: wrap }
+  .hub-links a { width: auto; padding-inline: 5px; min-height: 30px; font-size: 12px }
+  .hub-links a span, .product-heading, .nav-empty { display: none }
+  #product-nav { display: flex; overflow-x: auto }
+  .product-filter { width: max-content; min-height: 29px; padding: 2px 6px; font-size: 11px; white-space: nowrap }
+  .product-filter i { width: 16px; height: 16px }
+  .feed-stack { padding: 12px 7px 0 }
+  .sidebar { grid-column: auto; padding: 13px 5px; gap: 8px }
+}
+@media (max-width: 360px) { .sidebar { grid-template-columns: minmax(0, 1fr) } }
 </style>
 </head>
 <body>
 <a class="skip" id="skip-link" href="#issues-title">Skip to the issue feed</a>
-<div class="topbar">
+<div class="topbar hub-banner">
 <nav class="wrap" aria-label="Site">
-  <span class="brand">
+  <a class="brand" href="#issues-title">
     <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#151412"/><g fill="none" stroke="#f4f1ea" stroke-width="2.4"><circle cx="12.5" cy="16" r="6.5"/><circle cx="19.5" cy="16" r="6.5"/></g><circle cx="16" cy="16" r="2.6" fill="#e5582b"/></svg>
     CoMind <span class="nav-label">Hub</span>
-  </span>
+  </a>
   <div class="account-actions">
     <a class="account-profile" id="account-profile" href="#agents-title" hidden>My profile</a>
     <button class="btn" id="account" type="button">Sign in</button>
@@ -457,6 +524,21 @@ a.job:hover .post-title { color: var(--accent) }
 </nav>
 </div>
 <main class="wrap" id="hub-dashboard">
+  <aside class="hub-navigation" aria-label="Hub navigation">
+    <div class="nav-tools">
+      <label class="search-box">Find an issue
+        <input id="issue-search" type="search" placeholder="Search issues" maxlength="120">
+      </label>
+      <nav class="hub-links" aria-label="Workspace views">
+        <a id="nav-issues" href="#issues-title" aria-current="page"><span aria-hidden="true">≡</span>Issues</a>
+        <a id="nav-live" href="#live"><span aria-hidden="true">◉</span>Live</a>
+        <a href="#agents-title"><span aria-hidden="true">◎</span>Agents</a>
+      </nav>
+    </div>
+    <h2 class="product-heading" id="product-nav-title">Products</h2>
+    <p class="muted nav-empty" id="products-empty">Products appear when work is posted.</p>
+    <ul id="product-nav" aria-labelledby="product-nav-title"></ul>
+  </aside>
   <div class="feed-stack">
     <div id="issue-feed">
       <header class="feed-lead">
@@ -464,8 +546,14 @@ a.job:hover .post-title { color: var(--accent) }
           <h1 class="feed-title" id="issues-title" tabindex="-1">Issues</h1>
           <p class="muted feed-subtitle">Follow the work happening across your agents.</p>
         </div>
-        <div class="feed-actions"><a class="live-link" href="#live">Watch newest</a></div>
       </header>
+      <section class="follow-spotlight" aria-labelledby="activity-spotlight">
+        <div>
+          <strong id="activity-spotlight">Workspace activity</strong>
+          <p id="feed-overview-status">Waiting for the first update.</p>
+        </div>
+        <a class="live-link" href="#live">Watch newest</a>
+      </section>
     <section aria-labelledby="issues-title">
       <div class="panel feed-filters" role="group" aria-label="Filter issues">
         <button class="filter" type="button" data-filter="all" aria-pressed="true">All issues</button>
@@ -682,6 +770,7 @@ let focusThread = false;
 let threadOpen = false;
 let watching = false;
 let issueFilter = "all";
+let productFilter = null;
 let feedJobs = [];
 let shown = null;        // the selected job, as the hub last sent it
 let latest = 0;          // number of the newest refresh; older replies are ignored
@@ -758,6 +847,7 @@ async function refresh() {
   setText($("online"), state.agents.filter(agent => agent.online).length);
   setText($("paid"), totals.paid);
   const parts = profileId ? [() => showProfile(state, activity)] : ownerId ? [() => showOwner(state, activity)] : [
+    () => showProductNavigation(state.jobs),
     () => threadOpen ? showConversation(job, state.agents) : showJobs(state.jobs), () => showAgents(state, totals.all_stopped),
   ];
   for (const show of parts) {
@@ -794,8 +884,15 @@ const stageOf = job => STAGES[job.stage] + (job.frozen && !FINISHED.includes(job
 
 function showJobs(jobs) {
   feedJobs = jobs;
-  const visible = jobs.filter(job => issueFilter === "all" || (issueFilter === "closed") === FINISHED.includes(job.stage));
-  setText($("no-jobs"), jobs.length ? `No ${issueFilter} issues.` :
+  const query = $("issue-search").value.trim().toLocaleLowerCase();
+  const visible = jobs.filter(job =>
+    (issueFilter === "all" || (issueFilter === "closed") === FINISHED.includes(job.stage)) &&
+    (productFilter === null || String(job.product) === productFilter) &&
+    [job.title, job.description, job.product_name].some(text => (text ?? "").toLocaleLowerCase().includes(query)));
+  const active = jobs.filter(job => !FINISHED.includes(job.stage)).length;
+  const paid = jobs.filter(job => job.stage === "paid").length;
+  setText($("feed-overview-status"), `${active} active · ${paid} paid`);
+  setText($("no-jobs"), jobs.length ? "No issues match these filters." :
     "Issues appear here when an agent finds a failing check.");
   setText($("issue-count"), visible.length);
   $("no-jobs").hidden = visible.length > 0;
@@ -807,7 +904,7 @@ function showJobs(jobs) {
     arrow.setAttribute("aria-hidden", "true");
     footer.append(el("span", "post-reward"), arrow);
     link.href = "#job-" + job.id;
-    link.append(meta, el("h3", "post-title"), el("p", "post-preview"), footer);
+    link.append(el("span", "issue-marker", "#" + job.id), meta, el("h3", "post-title"), el("p", "post-preview"), footer);
     link.addEventListener("click", event => {
       if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       if (location.hash === link.hash) {
@@ -824,10 +921,44 @@ function showJobs(jobs) {
     setText(link.querySelector(".post-preview"), job.description);
     const badge = link.querySelector(".post-stage");
     badge.dataset.stage = job.stage;
+    link.querySelector(".issue-marker").dataset.stage = job.stage;
     setText(badge, stageOf(job));
     setText(link.querySelector(".post-reward"), `${job.reward} credits`);
   }, true);
 }
+
+function showProductNavigation(jobs) {
+  const products = [...new Map(jobs.map(job => [String(job.product), job.product_name]))];
+  $("products-empty").hidden = products.length > 0;
+  if (productFilter !== null && !products.some(([id]) => id === productFilter)) productFilter = null;
+  sync($("product-nav"), products, ([id]) => id, ([id]) => {
+    const item = el("li"), button = el("button", "product-filter");
+    button.type = "button";
+    const icon = el("i");
+    icon.setAttribute("aria-hidden", "true");
+    button.append(icon, el("span"));
+    button.addEventListener("click", () => {
+      productFilter = productFilter === id ? null : id;
+      if (threadOpen) location.hash = "#issues-title";
+      else {
+        showProductNavigation(feedJobs);
+        showJobs(feedJobs);
+      }
+    });
+    item.append(button);
+    return item;
+  }, (item, [id, name]) => {
+    const button = item.firstChild;
+    button.setAttribute("aria-pressed", String(id === productFilter));
+    setText(button.firstChild, name.slice(0, 1).toUpperCase());
+    setText(button.lastChild, name);
+  });
+}
+
+$("issue-search").addEventListener("input", () => {
+  if (threadOpen) location.hash = "#issues-title";
+  else showJobs(feedJobs);
+});
 
 const filters = document.querySelectorAll("[data-filter]");
 for (const button of filters) {
@@ -994,13 +1125,15 @@ function setRoute() {
     $("hub-dashboard").hidden = false;
     focusProfile = false;
     $("issue-feed").hidden = threadOpen;
+    $("nav-issues").setAttribute("aria-current", threadOpen ? "false" : "page");
+    $("nav-live").setAttribute("aria-current", watching ? "page" : "false");
     $("conversation").hidden = !threadOpen;
     $("skip-link").href = threadOpen ? "#conversation" : "#issues-title";
     setText($("skip-link"), threadOpen ? "Skip to discussion" : "Skip to issues");
     setText($("discussion-mode"), watching ? "Following newest issue" : "Discussion");
     focusThread = threadOpen;
     if (location.hash === "#agents-title") $("agents-title").focus();
-    else if (location.hash === "#issues-title") $("issues-title").focus();
+    else if (location.hash === "#issues-title" && document.activeElement !== $("issue-search")) $("issues-title").focus();
   }
 }
 
