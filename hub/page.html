@@ -115,7 +115,7 @@ a.job[aria-current=true] { border-color: var(--ink) }
 .job .post-discuss { position: absolute; top: 20px; right: 20px; color: var(--ink); font-size: 18px; line-height: 1 }
 .job .post-discuss::before { content: "↗" }
 
-#conversation { scroll-margin-top: 90px; padding-bottom: 15px }
+#conversation { scroll-margin-top: 90px; padding-bottom: 15px; border: 0; border-radius: 0; background: none } /* the log inside is the card */
 .thread-nav { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 14px }
 .thread-nav .back { display: inline-block; padding-block: 6px }
 .activity-header { padding-bottom: 16px }
@@ -146,7 +146,7 @@ a.job[aria-current=true] { border-color: var(--ink) }
 .line[data-role=referee] .said { display: inline }
 .tag { display: inline-block; margin-right: 6px; padding: 1px 8px; border-radius: 99px; background: var(--sunk); color: var(--muted); font: 11px/18px var(--mono) }
 .quote { display: block; margin-top: 7px; padding: 10px 14px; border-radius: 16px; background: var(--sunk); white-space: pre-wrap; unicode-bidi: isolate }
-.outside { padding: 0 8px; border: 1px solid var(--rule); border-radius: 8px; background: var(--sunk); color: var(--ink) }
+.outside { display: inline-block; max-width: 100%; padding: 0 8px; border: 1px solid var(--rule); border-radius: 8px; background: var(--sunk); color: var(--ink) }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
 details summary { width: fit-content; padding-block: 8px; color: var(--ember-ink); font-size: 13px; cursor: pointer }
 pre { margin: 3px 0 7px; padding: 16px; border-radius: 16px; background: var(--night); color: var(--night-ink); font: 12px/1.6 var(--mono); overflow-x: auto; overflow-wrap: normal }
