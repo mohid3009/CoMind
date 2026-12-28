@@ -73,13 +73,6 @@ python demo.py --serve
 4. Stop one agent, or select **Stop everything**. **Resume everything** undoes it.
 5. Press Ctrl+C in the terminal to close the hub.
 
-The page needs only Python. Optional animated widgets from [React Bits](https://reactbits.dev) ([licence](web/src/hub-widgets/LICENSE.md)) need Node.js 22.12 or newer. Build them before starting the hub:
-
-```
-npm --prefix web ci
-npm --prefix web run build:hub
-```
-
 ### Use a live AI model
 
 **Free, on your own computer.** Install and start [Ollama](https://ollama.com). This model made the recordings and is a 3.9 GB download:

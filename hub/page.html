@@ -281,18 +281,6 @@ a.job[aria-current=true] { border-color: #d7a992; background: var(--surface); bo
 .stamp-landed { animation: stamp-in .43s cubic-bezier(.2,.7,.25,1.35) }
 @keyframes orb-hop { 35% { transform: translateY(-8px) scale(.94,1.08) rotate(-7deg) } 68% { transform: scale(1.13,.86) } }
 @keyframes stamp-in { from { opacity: 0; transform: scale(1.55) rotate(-13deg) } to { opacity: 1; transform: none } }
-.discussion-widgets { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(235px, 100%), 1fr)); gap: 10px; padding: 12px 17px; border-bottom: 1px solid var(--rule); background: var(--inset) }
-.discussion-widgets:empty { display: none }
-.discussion-widgets section { min-width: 0; padding: 11px; background: var(--surface); border: 1px solid var(--rule); border-radius: 11px }
-.discussion-widgets h3 { margin-bottom: 9px }
-.discussion-widgets .agent-relay { --ar-card: var(--inset); --ar-fg: var(--ink); --ar-mute: var(--muted) }
-.discussion-widgets .agent-relay__option { border: 1px solid var(--rule) }
-.discussion-widgets .agent-relay__option[aria-checked=true] .agent-relay__mark { color: #ffffff }
-.discussion-widgets .agent-relay__list { flex-basis: 61% }
-.discussion-widgets .agent-relay__source { width: 42px; height: 42px; border-radius: 12px }
-.discussion-widgets .agent-relay__option { padding: 5px 8px 5px 6px; border-radius: 10px }
-.discussion-widgets .agent-relay__mark { width: 32px; height: 32px; border-radius: 8px }
-.relay-profile { display: block; width: fit-content; margin: 8px 0 0 auto; font-size: 13px }
 .profile-layout { gap: 0; grid-template-columns: minmax(175px, 248px) minmax(0, 1fr); border: 1px solid var(--rule); border-radius: 17px; overflow: hidden; background: #f8f5fa }
 .profile-layout .identity { align-self: stretch; margin: 0; border: 0; border-right: 1px solid var(--rule); border-radius: 0; background: #f8f5fa; padding: 22px 17px; box-shadow: none }
 .profile-layout .identity::before { display: none }
@@ -417,11 +405,6 @@ a.job:hover .post-title { color: var(--accent) }
 #conversation #log { max-height: none; overflow: visible }
 #conversation #lines { padding: 5px 0 0 }
 #conversation .line[data-role=referee] { padding-block: 5px }
-#discussion-tools { margin: 9px 0; border-bottom: 1px solid var(--rule) }
-#discussion-tools > summary { width: 100%; font-weight: 650 }
-#discussion-tools .discussion-widgets { padding: 4px 0 10px; background: transparent; border: 0 }
-#discussion-tools .discussion-widgets section { background: var(--inset) }
-#discussion-tools .discussion-widgets .agent-relay { --ar-card: var(--surface) }
 
 .profile-layout { border-radius: 12px; border-color: #e2d8e7 }
 .profile-layout .identity { background: #f8f5fa }
@@ -584,10 +567,6 @@ a.job:hover .post-title { color: var(--accent) }
       <h3>No issue selected</h3>
       <p class="muted">Agent messages, checks, and payments appear when an issue is open.</p>
     </div>
-    <details id="discussion-tools" hidden>
-      <summary>Team and checks</summary>
-      <div class="discussion-widgets" id="discussion-widgets"></div>
-    </details>
     <div id="log" role="log" aria-relevant="additions" aria-label="Conversation" hidden><ol id="lines"></ol></div>
   </section>
 
@@ -1063,10 +1042,6 @@ function showConversation(job, agents) {
   if (!job) setText($("no-conversation").querySelector("h3"), chosen ? "Issue unavailable" : "Waiting for an issue");
   $("log").hidden = !job;
   $("follow").hidden = watching;
-  const tools = $("discussion-tools");
-  if (switched) tools.open = false;
-  tools.hidden = !job || !window.CoMindWidgets;
-
   $("frozen").hidden = !job || !job.frozen || FINISHED.includes(job.stage);
 
   const log = $("log");
@@ -1094,14 +1069,6 @@ function showConversation(job, agents) {
   }
   // After the focus above, which scrolls too. It jumps rather than glides, so reduced motion needs no special case.
   if (watching && pinned && (switched || newEvents)) $("lines").lastElementChild?.scrollIntoView({block: "nearest"});
-
-  // Last, so that a broken optional widget costs nothing but itself.
-  try {
-    window.CoMindWidgets?.discussion($("discussion-widgets"), job, agents);
-  } catch (error) {
-    console.error(error);
-    tools.hidden = true;
-  }
 }
 
 window.addEventListener("scroll", () => {
@@ -1117,7 +1084,7 @@ function showLoading() {
   setText($("hub-facts"), "");
   setText($("product-name"), "");
   $("lines").replaceChildren();
-  for (const id of ["product-fact", "paid-stamp", "frozen", "discussion-tools", "no-conversation", "log"]) $(id).hidden = true;
+  for (const id of ["product-fact", "paid-stamp", "frozen", "no-conversation", "log"]) $(id).hidden = true;
 }
 
 // --- agents and the stop controls ---
