@@ -70,6 +70,8 @@ h1 span:nth-child(2){animation-delay:120ms}h1 span:nth-child(3){animation-delay:
 .install-extra .btn:disabled .soon{border-color:#15141266}
 .mark{width:20px;height:20px;flex:none;fill:currentColor}
 .wide{gap:10px}
+.hub-link{animation:hub-breathe 3s ease-in-out infinite}
+@keyframes hub-breathe{0%,100%{scale:1;box-shadow:0 0 0 0 #e5582b00}50%{scale:1.018;box-shadow:0 0 0 6px #e5582b20}}
 .install-note{font-size:13.5px;color:var(--muted);padding:12px 8px 2px}
 
 .stats{position:relative;isolation:isolate;margin-top:0;background:var(--night);color:var(--night-ink);padding:32px 0 48px;overflow:hidden}
