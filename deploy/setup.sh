@@ -16,7 +16,7 @@ systemctl enable --now docker
 docker pull -q python:3.12-slim
 
 id comind &>/dev/null || useradd --system --groups docker --home-dir /nonexistent --shell /usr/sbin/nologin comind
-[[ -d .venv ]] || python3 -m venv .venv
+[[ -x .venv/bin/pip ]] || python3 -m venv .venv
 .venv/bin/pip install -q -r requirements.txt
 
 sed "s/ADDRESS/$address/" deploy/Caddyfile > /etc/caddy/Caddyfile

@@ -1,8 +1,8 @@
 [Unit]
 Description=CoMind public demo
 After=network-online.target docker.service
-Wants=network-online.target
-Requires=docker.service
+# Not Requires: an automatic Docker update would then restart the round and undo a person's stop.
+Wants=network-online.target docker.service
 StartLimitIntervalSec=0
 
 [Service]

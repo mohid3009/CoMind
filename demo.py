@@ -196,10 +196,20 @@ def recording(run_job) -> dict:
     return job
 
 
+def anything_stopped(hub: LocalHub) -> bool:
+    try:
+        return (any(agent["stopped"] for agent in hub._request("GET", "/state")["agents"])
+                or hub._request("GET", "/totals")["all_stopped"])
+    except httpx.HTTPError:
+        if hub.process.poll() is not None:
+            raise
+        return True  # it is only slow, so look again rather than risk undoing a stop
+
+
 def stay_open(hub: LocalHub, minutes: float) -> None:
     """Return after this many minutes, but never while anything is stopped: a new round would undo the stop."""
     end = time.monotonic() + minutes * 60
-    while time.monotonic() < end or any(agent["stopped"] for agent in hub._request("GET", "/state")["agents"]):
+    while time.monotonic() < end or anything_stopped(hub):
         time.sleep(1)
 
 
@@ -268,7 +278,7 @@ def main() -> int:
                         input("Open it, then press Enter to start the job...")
             try:
                 job = recording(lambda: run(hub, args.mode)) if args.mode == "record" else run(hub, args.mode)
-            except Failed:
+            except (Failed, httpx.HTTPError):
                 if args.minutes is not None:  # perhaps because a person stopped the agents
                     stay_open(hub, 0)
                 raise
