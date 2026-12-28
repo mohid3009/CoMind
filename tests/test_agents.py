@@ -362,7 +362,7 @@ def test_maintainer_skips_stopped_agents_and_picks_a_pair_with_different_owners(
 
 def test_maintainer_waits_longer_for_live_models(monkeypatch):
     monkeypatch.delenv("AGENT_MODE", raising=False)
-    assert maintainer.patience() == 15
+    assert maintainer.patience() == 60
     for mode in ("live", "record"):
         monkeypatch.setenv("AGENT_MODE", mode)
         assert maintainer.patience() == 240
@@ -498,7 +498,8 @@ def test_an_unreplayable_set_is_not_saved(recorded, capsys, job, names, why):
     assert why in capsys.readouterr().out
 
 
-def test_a_failed_swap_keeps_both_sets(recorded, monkeypatch):
+@pytest.mark.parametrize("fails", ["the swap", "the copy"])
+def test_a_failed_save_names_the_complete_set(recorded, monkeypatch, fails):
     real = Path.rename
 
     def locked(self, target):
@@ -506,13 +507,56 @@ def test_a_failed_swap_keeps_both_sets(recorded, monkeypatch):
             raise PermissionError("in use")
         return real(self, target)
 
-    monkeypatch.setattr(Path, "rename", locked)
+    def half_copy(source, target):
+        Path(target).mkdir()
+        raise OSError("disk full")
+
+    if fails == "the swap":
+        monkeypatch.setattr(Path, "rename", locked)
+    else:
+        monkeypatch.setattr(demo.shutil, "copytree", half_copy)
     with pytest.raises(demo.Failed) as caught:
         record(paid_job())
-    kept = recorded.with_name("recordings.new")
-    assert str(kept) in str(caught.value)
+    kept = Path(str(caught.value).split("are kept in ")[1])
     assert {path.stem for path in kept.iterdir()} == FULL_SET
     assert [path.name for path in recorded.iterdir()] == ["old.json"]
+    assert [path.name for path in recorded.parent.iterdir()] == ["recordings"]  # no half copy left behind
+    shutil.rmtree(kept)
+
+
+@pytest.mark.parametrize("terminal", [True, False])
+def test_serve_shows_the_page_before_the_agents_start(monkeypatch, capsys, terminal):
+    order = []
+
+    class Hub:
+        url, operator_password = "http://127.0.0.1:1234", "pw-for-test"
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+    def run(hub, mode):
+        order.append(("run", capsys.readouterr().out))
+        return {"stage": "paid"}
+
+    def stop(seconds):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(sys, "argv", ["demo.py", "--serve", "--mode", "recorded"])
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: terminal, raising=False)
+    monkeypatch.setattr("builtins.input", lambda prompt="": order.append(("enter", prompt)))
+    monkeypatch.setattr(demo, "DemoHub", Hub)
+    monkeypatch.setattr(demo, "run", run)
+    monkeypatch.setattr(demo, "recorded_model", lambda: "some-model")
+    monkeypatch.setattr(demo.time, "sleep", stop)
+    monkeypatch.setenv("AGENT_MODEL", "")  # main sets it; put back afterwards
+    assert demo.main() == 0
+    assert [step for step, _ in order] == (["enter", "run"] if terminal else ["run"])
+    before = order[-1][1]
+    assert Hub.url in before and "operator / pw-for-test" in before
+    assert Hub.url in capsys.readouterr().out  # repeated at the end
 
 
 def test_the_hub_gets_no_keys(monkeypatch):

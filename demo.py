@@ -1,16 +1,18 @@
 """The main demo: Mira posts the shop's bug, Cole and Cleo offer to fix it, Rhea reviews, the hub checks and pays.
 
     python demo.py            replay recorded AI replies (no key needed)
-    python demo.py --serve    keep the hub open afterwards
+    python demo.py --serve    show the page before the job starts; keep the hub open
     python demo.py --mode live    or record: real calls, using ANTHROPIC_API_KEY
     python demo.py --mode record --provider ollama    the same with a free local model (--model picks it)
 Recording replaces agents/recordings only if the job is paid and every reply needed for a replay is there.
 Needs Docker: every skill test and submission really runs in it.
 """
 import argparse
+import contextlib
 import json
 import os
 import shutil
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -21,7 +23,7 @@ from agents import brain, providers
 from launcher import LocalHub
 
 ROOT = Path(__file__).parent
-GIVE_UP = 180  # seconds
+GIVE_UP = 420  # seconds; under the limit validate.py puts on the demo
 SLOW_GIVE_UP = 1200  # with real models, which local ones are slow to answer
 OLLAMA = {"AGENT_PROVIDER": "openai_format", "AGENT_BASE_URL": "http://localhost:11434/v1"}
 OLLAMA_MODEL = "qwen3-coder-16k:latest"
@@ -167,8 +169,8 @@ def keep(new: Path) -> None:
     except OSError as error:
         if old.exists() and not target.exists():
             old.rename(target)
-        raise Failed(f"could not replace {target} ({error}). The new recordings are kept in "
-                     f"{staged if staged.exists() else new}") from None
+        shutil.rmtree(staged, ignore_errors=True)  # it may be only partly copied; `new` is complete
+        raise Failed(f"could not replace {target} ({error}). The new recordings are kept in {new}") from None
     shutil.rmtree(old, ignore_errors=True)
     shutil.rmtree(new, ignore_errors=True)
 
@@ -244,11 +246,17 @@ def main() -> int:
         elif os.environ.get("AGENT_PROVIDER", "claude") == "claude":
             providers.api_key()  # fail now if there is no key
         with DemoHub() as hub:
+            if args.serve:  # first, so people can watch the job happen in the browser
+                address = f"The page is at {hub.url}  (operator login: operator / {hub.operator_password})"
+                show(address)
+                if sys.stdin.isatty():
+                    with contextlib.suppress(EOFError):  # Windows calls its null device a terminal
+                        input("Open it, then press Enter to start the job...")
             job = recording(lambda: run(hub, args.mode)) if args.mode == "record" else run(hub, args.mode)
             paid = job["stage"] == "paid"
             if args.serve:
-                show(f"The hub stays open at {hub.url}  (operator login: operator / {hub.operator_password})")
-                show("Press Ctrl+C to stop.")
+                show(address)
+                show("The hub stays open. Press Ctrl+C to stop.")
                 try:
                     while True:
                         time.sleep(1)

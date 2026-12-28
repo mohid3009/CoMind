@@ -8,7 +8,7 @@ from agents.worker import FINISHED, Worker, main, text
 from client import HubError
 from hub.jobs import max_price
 
-PATIENCE = 15  # seconds to wait for every tagged agent to reply
+PATIENCE = 60  # seconds to wait for every tagged agent to reply; a busy computer needs the slack
 SLOW_PATIENCE = 240  # when real models are answering, which local ones do slowly
 SCAN_RETRIES = 3
 
