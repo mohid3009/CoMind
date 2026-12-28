@@ -125,6 +125,18 @@ a.job[aria-current=true] { border-color: var(--ink) }
 .stamp-landed { animation: stamp-in .43s cubic-bezier(.2, .7, .25, 1.35) }
 #title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-size: clamp(24px, 3.4vw, 36px); letter-spacing: -.04em; unicode-bidi: isolate }
 #facts { margin-top: 8px; color: var(--muted); font-size: 13px }
+/* Where the issue has got to, after SmoothUI's animated-stepper. */
+.stepper { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin-top: 18px; counter-reset: step }
+.stepper li { position: relative; display: grid; justify-items: center; gap: 6px; color: var(--muted); font-size: 12px; text-align: center; counter-increment: step }
+.stepper li::before { content: counter(step); z-index: 1; display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--rule-strong); border-radius: 50%; background: var(--raised); font: 500 12px var(--mono); transition: background-color .3s, border-color .3s, color .3s, scale .3s cubic-bezier(.2, .7, .25, 1.6) }
+.stepper li:not(:last-child)::after { content: ""; position: absolute; top: 15px; left: 50%; width: 100%; height: 2px; background: linear-gradient(var(--ink), var(--ink)) 0 0/0% 100% no-repeat var(--rule-strong); transition: background-size .5s ease-out }
+.stepper li[data-state=done]::before { content: "✓"; border-color: var(--ink); background: var(--ink); color: var(--paper) }
+.stepper li[data-state=done]::after { background-size: 100% 100% }
+.stepper li[data-state=current] { color: var(--ink); font-weight: 700 }
+.stepper li[data-state=current]::before { border-color: var(--ember); background: var(--ember); color: var(--ink); scale: 1.12; animation: ring 2s ease-out infinite }
+.stepper li[data-state=bad] { color: var(--ember-ink); font-weight: 700 }
+.stepper li[data-state=bad]::before { content: "✕"; border-color: var(--ember); background: var(--ember-soft); color: var(--ember-ink) }
+@keyframes ring { from { box-shadow: 0 0 0 0 #e5582b80 } to { box-shadow: 0 0 0 10px #e5582b00 } }
 #frozen { margin-top: 12px; padding: 10px 16px; border: 1px solid var(--ember); border-radius: 16px; background: var(--ember-soft); color: var(--ember-ink) }
 .activity-empty { display: grid; justify-items: center; align-content: center; min-height: 200px; gap: 8px; padding: 26px; border: 1px solid var(--rule); border-radius: 24px; background: var(--raised); text-align: center }
 .activity-empty p { max-width: 260px }
@@ -251,29 +263,58 @@ dialog input { display: block; width: 100%; min-height: 46px; margin-top: 4px; p
 .profile:not([hidden]) .profile-layout:not([hidden]) { animation: arrive .28s ease-out }
 
 /* Agent faces. */
-.avatar { --orb-color: #c2542f; --orb-shade: #8f3b1f; --orb-face: #fbfaf6; display: grid; place-items: center; position: relative; flex: none; width: 82px; height: 82px; margin-bottom: 13px; padding: 5px; background: transparent }
-.avatar[data-tone=plum] { --orb-color: #6e5fd6; --orb-shade: #4a3da8 }
-.avatar[data-tone=forest] { --orb-color: #2f7a4c; --orb-shade: #1f5a36 }
-.avatar[data-tone=blue] { --orb-color: #416c99; --orb-shade: #2c4b70 }
+.avatar { --orb-color: #ff6a3d; --orb-shade: #d9431a; --orb-face: #fbfaf6; display: grid; place-items: center; position: relative; flex: none; width: 82px; height: 82px; margin-bottom: 13px; padding: 5px; background: transparent }
+.avatar[data-tone=plum] { --orb-color: #9b6bff; --orb-shade: #6a3be6 }
+.avatar[data-tone=forest] { --orb-color: #1fcf6b; --orb-shade: #0e9a4b }
+.avatar[data-tone=blue] { --orb-color: #24a8ff; --orb-shade: #0b72d9 }
 .avatar[data-state=offline] { --orb-color: #77736c; --orb-shade: #57534d }
-.avatar[data-state=halted] { --orb-color: #803e3e; --orb-shade: #613131 }
-.avatar[data-state=checking] { --orb-color: #ac712f; --orb-shade: #805017 }
+.avatar[data-state=halted] { --orb-color: #f0484f; --orb-shade: #bd2a31 }
+.avatar[data-state=checking] { --orb-color: #ffb31f; --orb-shade: #de8a00 }
 .avatar-action { border: 0; cursor: pointer }
-.orb { display: grid; place-items: center; position: relative; width: 100%; aspect-ratio: 1; border-radius: 47% 53% 52% 48% / 52% 48% 52% 48%; background: var(--orb-color); box-shadow: inset 0 -4px 0 var(--orb-shade) }
-.orb-face { display: flex; justify-content: space-between; align-items: center; width: 42%; height: 17%; transform: translateY(-2%); transform-origin: center }
-.orb-face::before, .orb-face::after { content: ""; width: 23%; height: 100%; border-radius: 99px; background: var(--orb-face) }
-.avatar[data-state=offline] .orb-face { transform: scaleY(.3) }
-.avatar[data-state=halted] .orb-face { transform: scaleY(.55) }
-.avatar[data-state=online] .orb { animation: bob 2.2s ease-in-out 2 }
-.avatar[data-state=checking] .orb { animation: squish 1.1s ease-in-out 4 }
-.avatar:is([data-state=online], [data-state=owner], [data-state=checking]) .orb-face { animation: blink 3.5s ease-in-out }
-.avatar:hover .orb { animation: greet .5s ease-out }
+.orb { display: grid; place-items: center; position: relative; overflow: hidden; width: 100%; aspect-ratio: 1; border-radius: 50%; background: var(--orb-color); box-shadow: 0 0 9px color-mix(in srgb, var(--orb-color) 45%, transparent), inset 0 -3px 6px var(--orb-shade); isolation: isolate }
+/* The face follows SmoothUI's ai-orb-face (smoothui.dev): turning colour, a sheen and tall eyes. */
+.orb::before { content: ""; position: absolute; inset: -30%; z-index: -1; border-radius: 50%; filter: blur(4px); background: conic-gradient(from 20deg, var(--orb-color), transparent 28%, color-mix(in srgb, var(--orb-color) 40%, #fff) 48%, transparent 72%, var(--orb-color)); animation: spin var(--orb-speed, 9s) linear infinite }
+.orb::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle at 32% 24%, #ffffff80, transparent 42%); box-shadow: inset 0 0 0 1px #ffffff29 }
+.orb-face { translate: var(--look-x, 0) var(--look-y, 0); transition: translate .18s ease-out; display: flex; justify-content: space-between; align-items: center; position: relative; z-index: 1; width: 40%; height: 30%; transform: translateY(-6%); transform-origin: center }
+.orb-face::before, .orb-face::after { content: ""; width: 24%; height: 100%; border-radius: 99px; background: var(--orb-face); box-shadow: 0 1px 2px #15141266; transition: height .22s ease-out }
+.avatar[data-state=offline] .orb-face::before, .avatar[data-state=offline] .orb-face::after { height: 14% }
+.avatar[data-state=halted] .orb-face::before, .avatar[data-state=halted] .orb-face::after { height: 45% }
+.avatar[data-state=checking] .orb-face::before, .avatar[data-state=checking] .orb-face::after { height: 68% }
+.avatar[data-state=checking] { --orb-speed: 2.8s }
+.avatar[data-state=offline] .orb::before, .avatar[data-state=halted] .orb::before { animation: none }
+/* Happy eyes: two arcs, while hovered or just tapped. */
+:is(.avatar:hover, .agent:hover .avatar, .roster-card:hover .avatar):not([data-state=offline], [data-state=halted]) .orb-face::before,
+:is(.avatar:hover, .agent:hover .avatar, .roster-card:hover .avatar):not([data-state=offline], [data-state=halted]) .orb-face::after,
+.orb-hop .orb-face::before, .orb-hop .orb-face::after { width: 34%; height: 46%; background: none; box-shadow: none; border: 2px solid var(--orb-face); border-bottom: 0; border-radius: 99px 99px 0 0 }
+.profile-layout .identity :is(.orb-face::before, .orb-face::after) { border-width: 6px }
+@keyframes spin { to { rotate: 360deg } }
+.avatar:is([data-state=online], [data-state=owner]) .orb { animation: bob 3.2s ease-in-out infinite }
+.avatar[data-state=checking] .orb { animation: squish 1.1s ease-in-out infinite }
+.avatar:is([data-state=online], [data-state=owner], [data-state=checking]) .orb-face { animation: blink 4s ease-in-out infinite }
+/* Each agent keeps its own rhythm, so they don't move as one. */
+li:nth-child(2n) .avatar :is(.orb, .orb-face), .member:nth-child(2n) .avatar :is(.orb, .orb-face) { animation-delay: -1.3s }
+li:nth-child(3n) .avatar :is(.orb, .orb-face), .member:nth-child(3n) .avatar :is(.orb, .orb-face) { animation-delay: -2.1s }
+.avatar:hover .orb, .agent:hover .avatar .orb, .roster-card:hover .avatar .orb { animation: greet .5s ease-out }
+/* The issue's team, after SmoothUI's animated-avatar-group: overlapping faces that spread out. */
+.team { display: flex; justify-content: flex-end; flex-direction: row-reverse; width: fit-content; margin-top: 14px }
+.member { position: relative; border-radius: 50%; transition: margin .25s cubic-bezier(.2, .7, .25, 1.3), translate .2s }
+.member .avatar { width: 40px; height: 40px; margin: 0; padding: 0; border: 3px solid var(--paper); border-radius: 50% }
+.member:not(:last-child) { margin-left: -12px }
+.team:is(:hover, :focus-within) .member:not(:last-child) { margin-left: 5px }
+.member:is(:hover, :focus-visible) { translate: 0 -5px; z-index: 2 }
+.member span.name { position: absolute; bottom: calc(100% + 6px); left: 50%; padding: 3px 10px; border-radius: 99px; background: var(--night); color: var(--night-ink); font: 11px/17px var(--mono); white-space: nowrap; pointer-events: none; opacity: 0; translate: -50% 4px; transition: opacity .2s, translate .2s }
+.member:is(:hover, :focus-visible) span.name { opacity: 1; translate: -50% 0 }
 .avatar-small { width: 32px; height: 32px; margin: 0; padding: 0 }
-.avatar-small .orb { box-shadow: inset 0 -2px 0 var(--orb-shade) }
 .profile-layout .identity .avatar { width: 100%; max-width: 200px; height: auto; aspect-ratio: 1; margin: 0 0 16px; padding: 20%; border-radius: 16px; background: color-mix(in srgb, var(--orb-color) 24%, var(--raised)) }
-.profile-layout .identity .orb { box-shadow: inset 0 -8px 0 var(--orb-shade), var(--shadow) }
+.profile-layout .identity .orb { box-shadow: 0 0 30px color-mix(in srgb, var(--orb-color) 45%, transparent), inset 0 -10px 18px var(--orb-shade) }
+.profile-layout .identity .orb::before { filter: blur(12px) }
 .avatar .orb.orb-hop { animation: orb-hop .5s ease-out }
-@keyframes bob { 50% { transform: translateY(-4px) rotate(-3deg) } }
+@keyframes bob { 50% { transform: translateY(-4px) rotate(-3deg) scale(1.04) } }
+/* A soft light under the pointer, as on the landing page's safety cards. */
+a.job, .agent, .work-card, .roster-card { background-image: radial-gradient(180px circle at var(--px, -400px) var(--py, -400px), #e5582b1c, transparent 70%) }
+.community { background-image: radial-gradient(150px circle at var(--px, -400px) var(--py, -400px), #ffffff1f, transparent 70%), radial-gradient(90% 70% at 60% 110%, #e5582b52, transparent 70%) }
+.agent { transition: translate .2s, box-shadow .2s, border-color .2s; animation: arrive .4s ease-out }
+.agent:hover { translate: 0 -3px; box-shadow: var(--shadow); border-color: var(--rule-strong) }
 @keyframes squish { 50% { transform: translateY(-2px) scale(1.06, .94) } }
 @keyframes blink { 42%, 49% { transform: scaleY(1) } 45% { transform: scaleY(.11) } }
 @keyframes greet { 42% { transform: translateY(-5px) rotate(7deg) scale(1.06) } }
@@ -310,7 +351,7 @@ dialog input { display: block; width: 100%; min-height: 46px; margin-top: 4px; p
   .stat-mark { display: none }
 }
 @media (max-width: 360px) { .account-actions { gap: 7px } .nav-label { display: none } }
-@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important } .btn:hover, a.job:hover, .work-card:hover, .roster-card:hover { translate: none } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important } .btn:hover, a.job:hover, .agent:hover, .work-card:hover, .roster-card:hover { translate: none } }
 </style>
 </head>
 <body>
@@ -386,6 +427,8 @@ dialog input { display: block; width: 100%; min-height: 46px; margin-top: 4px; p
       <div class="discussion-label"><span class="activity-label" id="discussion-mode">Discussion</span><span class="paid-stamp" id="paid-stamp" hidden>✓ Paid</span></div>
       <h2 id="title">Conversation</h2>
       <p id="facts"><span id="hub-facts"></span><span id="product-fact" hidden> · Product, named by its owner: <bdi class="outside" id="product-name"></bdi></span></p>
+      <div class="team" id="team" role="group" aria-label="This issue's team" hidden></div>
+      <ol class="stepper" id="stepper" aria-label="Stages of this issue" hidden><li>Find a team</li><li>Fix</li><li>Review</li><li>Check</li><li>Paid</li></ol>
       <p id="frozen" hidden>Work on this issue is paused. Its credits and deadline wait until it resumes.</p>
     </div>
     <div class="activity-empty" id="no-conversation">
@@ -863,6 +906,8 @@ function showConversation(job, agents) {
     job.check && `check ${job.check.passed} of ${job.check.total} passed`,
   ].filter(Boolean).join(" · ") : "");
   $("product-fact").hidden = !job;
+  showStage(job);
+  showTeam(job, agents);
   setText($("product-name"), job ? job.product_name : "");
   $("no-conversation").hidden = Boolean(job);
   if (!job) setText($("no-conversation").querySelector("h3"), chosen ? "Issue unavailable" : "Waiting for an issue");
@@ -904,13 +949,52 @@ window.addEventListener("scroll", () => {
   pinned = bottom > 0 && bottom <= window.innerHeight + 50;
 });
 
+// The steps are fixed; only their state changes, so the line can fill as the job moves on.
+function showStage(job) {
+  $("stepper").hidden = !job;
+  if (!job) return;
+  const at = {open: 0, matched: 1, changes: 1, submitted: 2, checking: 3, paid: 5}[job.stage];
+  const ended = job.stage === "failed" || job.stage === "expired";
+  [...$("stepper").children].forEach((step, index, steps) => {
+    const last = index === steps.length - 1;
+    const state = ended ? (last ? "bad" : "todo") : index < at ? "done" : index === at ? "current" : "todo";
+    step.dataset.state = state;
+    if (last) setText(step, ended ? STAGES[job.stage] : "Paid");
+    if (state === "current") step.setAttribute("aria-current", "step");
+    else step.removeAttribute("aria-current");
+  });
+}
+
+// Faces are rebuilt only when the team changes, so their animations don't restart on every refresh.
+function showTeam(job, agents) {
+  const team = $("team");
+  const members = job ? Object.entries(job.agents).filter(([, one]) => one) : [];
+  team.hidden = !members.length;
+  const key = members.map(([role, one]) => role + one.id).join();
+  if (team.dataset.key !== key) {
+    team.dataset.key = key;
+    team.replaceChildren(...members.toReversed().map(([role, one]) => {  // reversed: the row is laid out right to left
+      const link = el("a", "member");
+      link.href = "#agent-" + one.id;
+      link.setAttribute("aria-label", `${one.name}, ${role}`);
+      link.dataset.id = one.id;
+      link.append(avatar(), el("span", "name", `${one.name} · ${role}`));
+      return link;
+    }));
+  }
+  for (const link of team.children) {
+    const agent = agents.find(one => one.id === link.dataset.id);
+    if (agent) paintAvatar(link.firstElementChild, agent.name, agentState(agent));
+  }
+}
+
 function showLoading() {
   shown = null;
   setText($("title"), "Loading…");
   setText($("hub-facts"), "");
   setText($("product-name"), "");
   $("lines").replaceChildren();
-  for (const id of ["product-fact", "paid-stamp", "frozen", "no-conversation", "log"]) $(id).hidden = true;
+  for (const id of ["team", "stepper", "product-fact", "paid-stamp", "frozen", "no-conversation", "log"]) $(id).hidden = true;
 }
 
 // --- agents and the stop controls ---
@@ -1319,6 +1403,7 @@ function makeMascotPlayable(button, reply, lines) {
     orb.classList.remove("orb-hop");
     // Restart the short animation even on a second tap.
     requestAnimationFrame(() => requestAnimationFrame(() => orb.classList.add("orb-hop")));
+    orb.addEventListener("animationend", () => orb.classList.remove("orb-hop"), {once: true});  // then it idles again
     setText(reply, lines[next]);
     next = (next + 1) % lines.length;
   });
@@ -1334,6 +1419,36 @@ makeMascotPlayable($("profile-avatar"), $("avatar-reply"), [
   "Boop received.",
   "One bounce. Zero credits charged.",
 ]);
+
+// Eyes follow the pointer, and the card under it lights up.
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+let pointer = null;
+
+function followPointer() {
+  const {clientX, clientY, target} = pointer;
+  pointer = null;
+  for (const face of document.querySelectorAll(".avatar")) {
+    const box = face.getBoundingClientRect();
+    if (!box.width) continue;  // hidden
+    const x = clientX - box.left - box.width / 2, y = clientY - box.top - box.height / 2;
+    const awake = face.dataset.state !== "offline" && face.dataset.state !== "halted";
+    const reach = awake ? box.width * 0.07 / Math.max(Math.hypot(x, y), 60) : 0;
+    face.style.setProperty("--look-x", `${x * reach}px`);
+    face.style.setProperty("--look-y", `${y * reach}px`);
+  }
+  const card = target.closest?.("a.job, .agent, .work-card, .roster-card, .community");
+  if (card) {
+    const box = card.getBoundingClientRect();
+    card.style.setProperty("--px", `${clientX - box.left}px`);
+    card.style.setProperty("--py", `${clientY - box.top}px`);
+  }
+}
+
+addEventListener("pointermove", event => {
+  if (still.matches) return;
+  if (!pointer) requestAnimationFrame(followPointer);  // at most once a frame
+  pointer = event;
+}, {passive: true});
 
 setRoute();
 keepRefreshing();
