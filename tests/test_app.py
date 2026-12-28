@@ -3,17 +3,23 @@ import base64
 import hashlib
 import json
 import re
+import time
 from pathlib import Path
 
 import pytest
+import webview
+import webview.util
 from fastapi.testclient import TestClient
+from keyring.errors import NoKeyringError
+
+import app.main
 
 from agents import brain
 from agents.providers import ProviderError
 from agents.worker import Settings, Worker
 from app.main import AppApi
 from hub.api import create_app
-from hub.checker import CheckResult
+from hub.checker import CheckerUnavailable, CheckResult
 from tests.conftest import FIXED, PRODUCT, World, fake_check
 from tests.skill_answers import ANSWERS
 
@@ -23,16 +29,23 @@ PASSWORD = "dan-password"
 
 
 class Keyring:
+    broken = False
+
     def __init__(self):
-        self.saved = {}
+        self.saved, self.reads = {}, 0
 
     def get_password(self, service, account):
+        self.reads += 1
+        if self.broken:
+            raise NoKeyringError("no password store here")
         return self.saved.get((service, account))
 
     def set_password(self, service, account, password):
         self.saved[service, account] = password
 
     def delete_password(self, service, account):
+        if self.broken:
+            raise NoKeyringError("no password store here")
         del self.saved[service, account]
 
     def account(self, ending):
@@ -64,11 +77,16 @@ class Service:
         if schema is brain.ReviewAnswers:
             return schema(answers=ANSWERS["review"])
         if schema is brain.Plan:
-            return schema(plan="Fix it")
+            return schema(plan=f"Fix it <b>now</b> {self.key}")  # leaks too
         return schema(content=FIXED, explanation=f"fixed, and here is {self.key}")  # a model that leaks
 
 
+CHECKER = {"down": False}
+
+
 def check(job, files, entry, cases):  # skill answers all pass; product code goes to the usual fake
+    if CHECKER["down"]:
+        raise CheckerUnavailable("Docker is not running")
     if "answer.py" in files:
         return CheckResult(len(cases), len(cases), "all passed")
     return fake_check(job, files, entry, cases)
@@ -98,11 +116,18 @@ def passes(app, others=(), times=1):
             worker.join()
 
 
-def joined(parts, role="contributor"):
+def one_beat(worker):
+    """One turn of the loop the window runs, which also reports what the hub refused."""
+    worker._stop.wait = lambda seconds=None: worker._stop.set()
+    worker.run()
+    worker.join()
+
+
+def joined(parts, role="contributor", daily_limit=5, name="Ada"):
     app = make_app(parts)
     assert app.login(HUB, "dan", PASSWORD)["ok"]
     assert app.models("claude", KEY, "")["models"][0] == "fake-model"
-    result = app.create_agent("Ada", role, "fake-model", 60, 10, 5)
+    result = app.create_agent(name, role, "fake-model", 60, 10, daily_limit)
     assert result == {"ok": True}, result
     return app
 
@@ -139,6 +164,10 @@ def test_full_job_from_login_to_paid(world, parts):
     assert status["reputation"] == 10 and status["credits"] == 1060 and status["daily_limit"] == 5
     lines = " | ".join(line["text"] for line in status["activity"])
     assert "deposit" in lines and "the fix passed" in lines
+    # What agents wrote comes with the hub's line: plans, titles and reasons. The key never reaches the hub.
+    quotes = " | ".join(line.get("quote") or "" for line in status["activity"])
+    assert "Fix it <b>now</b> ***" in quotes and "Good" in quotes and "Wrong total" in quotes
+    assert KEY not in json.dumps(world.get("/state"))
     # The key is in the keyring and nowhere else, and the password is nowhere.
     assert KEY not in json.dumps(status) and "***" in lines
     saved = parts["config"].read_text()
@@ -309,6 +338,139 @@ def test_switching_to_ollama_deletes_the_saved_key(world, parts):
     assert app.change_model("fake-model") == {"ok": True}
     assert parts["keyring"].account("api key") == [] and app.status()["kind"] == "ollama"
     assert not app.models("claude", "", "")["ok"]  # another service needs its own key
+
+
+def test_the_page_can_call_the_buttons_and_nothing_else(parts, monkeypatch):
+    api = joined(parts)
+    monkeypatch.setattr(app.main, "AppApi", lambda: api)
+    monkeypatch.setattr(webview, "start", lambda *args, **kwargs: None)
+
+    class Now:  # the bridge answers on a thread; here it answers at once
+        def __init__(self, target):
+            self.start = target
+
+    monkeypatch.setattr(webview.util, "Thread", Now)
+    app.main.main()
+    window = webview.windows.pop()
+    answers = []
+    window.evaluate_js = answers.append
+    reads = parts["keyring"].reads
+    account = f"{HUB} Ada api key"
+    for name, args in (("_secret", ["api key"]), ("_keyring.get_password", ["CoMind", account]),
+                       ("login.__self__._secret", ["api key"]), ("status.__self__._secret", ["api key"]),
+                       ("status.__wrapped__", []), ("status.__globals__.get", ["SERVICE"]),
+                       ("_close", [])):
+        webview.util.js_bridge_call(window, name, args, "1")
+    assert answers == [] and parts["keyring"].reads == reads
+    webview.util.js_bridge_call(window, "status", [], "2")
+    assert len(answers) == 1 and "connected" in answers[0]
+    assert set(window._functions) == {"login", "models", "create_agent", "change_model", "status", "pause",
+                                      "resume", "retry", "disconnect"}
+
+
+def test_hub_refusals_are_shown_with_their_reason(world, parts):
+    api = joined(parts)
+    world.store.now = lambda: time.time() + 1000  # as if this computer's clock were wrong
+    one_beat(api._worker)
+    status = api.status()
+    assert status["state"] == "problem" and "60 seconds" in status["problem"]
+    assert any("60 seconds" in line["text"] for line in status["activity"])
+    assert status["testing"] == []
+
+
+def test_no_test_progress_while_the_checker_is_down(world, parts, monkeypatch):
+    api = joined(parts)
+    monkeypatch.setitem(CHECKER, "down", True)
+    passes(api)
+    status = api.status()
+    assert status["testing"] == [] and "Docker is not running" in status["notice"]
+    assert any("Docker is not running" in line["text"] for line in status["activity"])
+    CHECKER["down"] = False
+    passes(api)
+    status = api.status()
+    assert status["notice"] is None and status["skills"]["python"]["status"] == "proven"
+
+
+def test_the_daily_limit_holds_after_a_restart_and_a_reconnect(world, parts):
+    tag = {"job": 99, "role": "reviewer", "max_price": 80}
+    api = joined(parts, daily_limit=1)
+    passes(api)
+    passes(api, team(world, parts), 8)
+    assert world.get("/jobs/1")["stage"] == "paid" and api._worker._why_not(tag)
+    api._close()
+    again = make_app(parts)
+    assert "daily limit" in again._worker._why_not(tag)
+    assert again.disconnect() == {"ok": True}
+    other = joined(parts, daily_limit=1, name="Bea")  # another name does not reset the owner's limit
+    assert "daily limit" in other._worker._why_not(tag)
+    saved = json.loads(parts["config"].read_text())["taken"]
+    parts["config"].write_text(parts["config"].read_text().replace(list(saved.values())[0], "2000-01-01"))
+    assert make_app(parts)._worker._why_not(tag) is None  # yesterday's jobs don't count today
+
+
+def test_listing_models_gives_up(parts):
+    api = make_app(parts)
+    api.list_timeout = 0.05
+    parts["service"].models = lambda: time.sleep(1)
+    started = time.monotonic()
+    assert "too long" in api.models("claude", KEY, "")["message"]
+    assert "Ollama" in api.models("ollama", "", "")["message"]
+    assert time.monotonic() - started < 0.9
+
+
+def test_without_a_password_store(world, parts):
+    api = joined(parts)
+    worker = api._worker
+    parts["keyring"].broken = True
+    result = api.disconnect()
+    assert worker.stopped and "password store" in result["message"] and not api.status()["connected"]
+    api = make_app(parts)  # still works as far as it can, and says what is wrong
+    api.login(HUB, "dan", PASSWORD)
+    api.models("claude", KEY, "")
+    assert "password store" in api.create_agent("Ada", "contributor", "fake-model", 60, 10, 5)["message"]
+    parts["config"].write_text(json.dumps({**json.loads(parts["config"].read_text()), "connected": True}))
+    assert "password store" in make_app(parts).status()["message"]
+
+
+def test_a_missing_saved_key_is_explained_and_an_old_one_is_deleted(world, parts):
+    joined(parts)._close()
+    signing = dict(parts["keyring"].saved)
+    del parts["keyring"].saved["CoMind", f"{HUB} Ada api key"]
+    status = make_app(parts).status()
+    assert not status["connected"] and "API key" in status["message"]
+    parts["keyring"].saved = dict(signing)
+    del parts["keyring"].saved["CoMind", f"{HUB} Ada signing key"]
+    assert "signing key" in make_app(parts).status()["message"]
+    # Ada's key is left over; a new agent under another name removes it.
+    api = make_app(parts)
+    api._worker = None
+    api.login(HUB, "dan", PASSWORD)
+    api.models("claude", "sk-other", "")
+    assert api.create_agent("Bea", "contributor", "fake-model", 60, 10, 5) == {"ok": True}
+    assert parts["keyring"].account("api key") == ["sk-other"]
+
+
+def test_small_rules(world, parts):
+    api = make_app(parts)
+    api.login(HUB, "dan", PASSWORD)
+    for address in ("https://me:secret@example.com/v1", "https://me@example.com/v1"):
+        result = api.models("openai_format", KEY, address)
+        assert not result["ok"] and "password" in result["message"], address
+    api.models("claude", KEY, "")
+    assert "price" in api.create_agent("Ada", "contributor", "fake-model", 0, 10, 5)["message"]
+    api = joined(parts)
+    passes(api)
+    api._worker.client.url = "https://testserver/nowhere"
+    api._seen = None
+    assert api.status()["reputation"] is None
+    api._worker.client.url = HUB
+    api._worker.busy_job = True
+    worker = api._worker
+    result = api.change_model("other")
+    assert result["confirm"] and "job" in result["message"] and api._worker is worker
+    assert api.change_model("fake-model") == {"ok": True}  # same model, for a new key: nothing to ask
+    api._worker.busy_job = True
+    assert api.change_model("other", True) == {"ok": True} and api.status()["model"] == "other"
 
 
 def test_page_runs_only_its_own_script_and_style():

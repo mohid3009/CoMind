@@ -1,14 +1,16 @@
 """The desktop app: an owner connects their own model to an agent and watches it work.
 
-The window shows page.html, and the page calls the public methods of AppApi. The agent itself is
-agents.worker.Worker, as in the demo, but it always asks the live model.
+The window shows page.html, and the page can call the functions named in PAGE_MAY_CALL, nothing else.
+The agent itself is agents.worker.Worker, as in the demo, but it always asks the live model.
 """
 import functools
 import json
 import threading
 import time
 from collections import deque
+from datetime import date
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
 import httpx
 import keyring
@@ -26,7 +28,9 @@ OLLAMA = "http://localhost:11434/v1"  # models on this computer: no key, nothing
 ROLES = {"contributor": ("python", "contribute"), "reviewer": ("review", "review")}  # skill, action
 SPEND_LIMIT = 200  # the most an agent may put down on one job, as for the demo agents
 LOCAL = ("localhost", "127.0.0.1", "::1")
-OWN_LINES = ("Working on", "Reviewing", "Submitted a fix", "PROBLEM")  # what the hub's events don't say
+HUB_SAYS_IT = ("Declined ", "Offered to take ", "Scored ", "Verdict: ")  # the hub's events cover these
+PAGE_MAY_CALL = ("login", "models", "create_agent", "change_model", "status", "pause", "resume", "retry",
+                 "disconnect")
 
 
 class Refused(Exception):
@@ -36,11 +40,15 @@ class Refused(Exception):
 class Brain:
     """What Worker asks: the owner's model, live."""
 
-    def __init__(self, provider, model: str):
-        self.provider, self.model = provider, model
+    def __init__(self, provider, model: str, key: str):
+        self.provider, self.model, self.key = provider, model, key
 
     def ask(self, step, system, prompt, schema):
-        return self.provider.ask(self.model, system, prompt, schema)
+        answer = self.provider.ask(self.model, system, prompt, schema)
+        if not self.key:
+            return answer
+        # A model or service might repeat the key, and the answer goes to the hub and the screen.
+        return schema.model_validate_json(answer.model_dump_json().replace(self.key, "***"))
 
 
 def action(method):
@@ -61,17 +69,35 @@ def action(method):
     return run
 
 
+class Taken(dict):
+    """Worker.taken, job -> day, which also saves each new job, so the daily limit survives a restart."""
+
+    def __init__(self, jobs: dict, save):
+        super().__init__(jobs)
+        self.save = save
+
+    def setdefault(self, job, day):
+        if job not in self:
+            self[job] = day
+            self.save(job, day)
+        return self[job]
+
+
 class AppApi:
-    """One agent per app. Every attribute starts with _ so that the page can't reach it."""
+    """One agent per app."""
+
+    list_timeout = 15  # seconds to list a service's models
 
     def __init__(self, config: Path | None = None, store=keyring, connect=connect,
                  http: httpx.Client | None = None, run: bool = True):
         self._path = config or Path.home() / ".comind.json"  # settings only, never a secret
         self._keyring, self._connect, self._http, self._run = store, connect, http, run
-        self._lock = threading.Lock()
+        self._lock = threading.Lock()  # one button at a time
+        self._saving = threading.Lock()  # the settings file is also written by the worker's thread
         self._session = None  # (hub address, login token), kept in memory only
         self._chosen = None  # (kind, API key, address, model names) from the last list of models
         self._worker = self._thread = self._notice = self._startup = None
+        self._said = self._checker_down = None  # the worker's last message; why tests can't run
         self._lines = deque(maxlen=50)
         self._seen = None  # the hub's last answer, shown while it can't be reached
         try:
@@ -80,6 +106,8 @@ class AppApi:
             self._config = {}
         try:
             self._reconnect()
+        except Refused as error:
+            self._startup = str(error)
         except Exception as error:
             self._startup = f"Could not reconnect your agent ({type(error).__name__})"
 
@@ -113,8 +141,10 @@ class AppApi:
             raise Refused("Enter your API key")
         elif kind == "openai_format":
             base = base_url.strip() or None
+            if base and "@" in urlsplit(base).netloc:
+                raise Refused("Leave the user name and password out of the service address")
         try:
-            names = self._provider(kind, key, base).models()
+            names = self._list(self._provider(kind, key, base))
         except ProviderError:
             if kind != "ollama":
                 raise
@@ -133,7 +163,7 @@ class AppApi:
             raise Refused("Log in first")
         if role not in ROLES:
             raise Refused("Choose contributor or reviewer")
-        for value, what, least in ((price, "price", 0), (min_reward, "minimum pay", 0),
+        for value, what, least in ((price, "price", int(role == "contributor")), (min_reward, "minimum pay", 0),
                                    (daily_limit, "daily limit", 1)):
             if type(value) is not int or not least <= value <= 10**9:
                 raise Refused(f"The {what} must be a whole number, {least} or more")
@@ -142,10 +172,10 @@ class AppApi:
 
         # The signing key is the agent's identity. An old one is reused, so the same agent comes back.
         account = f"{url} {name} signing key"
-        saved = self._keyring.get_password(SERVICE, account)
+        saved = self._store("get_password", account)
         signing = Ed25519PrivateKey.from_private_bytes(bytes.fromhex(saved)) if saved else new_key()
         if not saved:
-            self._keyring.set_password(SERVICE, account, signing.private_bytes_raw().hex())
+            self._store("set_password", account, signing.private_bytes_raw().hex())
         client = HubClient(url, signing, http=self._http)
         skill, does = ROLES[role]
         try:
@@ -157,21 +187,29 @@ class AppApi:
                 other = next(r for r in ROLES if r != role)
                 raise Refused(f"{name} joined as a {other}. Choose that role, or another name")
 
-        self._config = {"hub_url": url, "name": name, "role": role, "price": price, "min_reward": min_reward,
-                        "daily_limit": daily_limit, "paused": False}
+        old = self._config
+        if "name" in old and (old["hub_url"], old["name"]) != (url, name):
+            self._forget_api_key()  # nothing will use the earlier agent's key again
+        with self._saving:
+            self._config = {"hub_url": url, "name": name, "role": role, "price": price, "min_reward": min_reward,
+                            "daily_limit": daily_limit, "paused": False, "taken": old.get("taken", {})}
         self._keep(kind, key, base, model)
         self._lines.clear()
         self._seen = self._startup = None
         self._start(client, key)
 
     @action
-    def change_model(self, model: str):
+    def change_model(self, model: str, confirmed: bool = False):
         """Also how a new API key is put in. The hub hears of a new model and tests its skills again."""
         old = self._connected()
         kind, key, base = self._picked(model)
+        if old.busy and model != self._config["model"] and not confirmed:
+            return {"ok": False, "confirm": True, "message":
+                    "A job is in progress, and a new model must pass the skill test before it goes on. "
+                    "Change it now?"}
         self._keep(kind, key, base, model)
         old.stop()
-        self._start(old.client, key, old.taken)
+        self._start(old.client, key)
 
     @action
     def retry(self):
@@ -203,24 +241,28 @@ class AppApi:
             state = "problem"
         elif worker.paused:
             state = "paused"
-        else:
-            state = "online" if me.get("online") else "connecting"
+        elif me.get("online"):
+            state = "online"
+        else:  # not heard from: if the worker has said why, show that rather than wait for ever
+            state = "problem" if self._said else "connecting"
 
-        problem = offline or worker.problem
+        problem = offline or worker.problem or (self._said if state == "problem" else None)
         if config["kind"] == "ollama" and (worker.problem or "").startswith("Could not reach the AI"):
             problem = offline or "Could not reach Ollama. Check that it is running on this computer"
 
         mine = {job["id"] for job in hub["jobs"] for role in ROLES
                 if (job["agents"][role] or {}).get("id") == agent}
-        activity = [{"time": e["time"], "text": e["message"]} for e in hub["events"]
+        activity = [{"time": e["time"], "text": e["message"], "quote": e.get("quote")} for e in hub["events"]
                     if e["agent"] == agent or e["job"] in mine]
         skills = me.get("skills", {})
         testing = [skill for skill, test in skills.items() if state in ("online", "paused")
+                   and not self._checker_down
                    and skill in ANSWERS and test["status"] != "proven" and skill not in worker._tested]
         return {"ok": True, "connected": True, "name": config["name"], "role": config["role"],
                 "model": config["model"], "kind": config["kind"], "daily_limit": config["daily_limit"],
-                "state": state, "problem": problem, "can_retry": bool(worker.problem), "notice": self._notice,
-                "testing": testing, "skills": skills, "reputation": me.get("reputation", 0),
+                "state": state, "problem": problem, "can_retry": bool(worker.problem),
+                "notice": self._checker_down or self._notice,
+                "testing": testing, "skills": skills, "reputation": me.get("reputation"),
                 "credits": hub["credits"]["owners"].get(me.get("owner")),
                 "busy": worker.busy, "paused": worker.paused,
                 "activity": sorted(activity + list(self._lines), key=lambda line: line["time"])[-50:]}
@@ -240,11 +282,10 @@ class AppApi:
         if worker.busy and not confirmed:
             return {"ok": False, "confirm": True, "message":
                     "A job is in progress. Leaving now counts as a failed job. Disconnect anyway?"}
-        self._forget_api_key()
-        self._config["connected"] = False
-        self._save()
-        worker.stop()
+        worker.stop()  # first: the agent stops even if the password store or the disk fails
         self._worker = self._chosen = self._seen = None
+        self._save(connected=False)
+        self._forget_api_key()
 
     # --- not for the page ---
 
@@ -272,33 +313,73 @@ class AppApi:
     def _provider(self, kind: str, key: str, base: str | None):
         return self._connect("openai_format" if kind == "ollama" else kind, key, base)
 
+    def _list(self, provider) -> list[str]:
+        """A service that doesn't answer must not hold the buttons for the minutes a model may take."""
+        found = []
+
+        def fetch():
+            try:
+                found.append(provider.models())
+            except Exception as error:
+                found.append(error)
+
+        thread = threading.Thread(target=fetch, daemon=True)
+        thread.start()
+        thread.join(self.list_timeout)
+        if not found:
+            raise ProviderError("The AI service took too long to list its models")
+        if isinstance(found[0], Exception):
+            raise found[0]
+        return found[0]
+
+    def _store(self, method: str, account: str, *value):
+        """Every use of the computer's password store."""
+        try:
+            return getattr(self._keyring, method)(SERVICE, account, *value)
+        except Exception as error:
+            raise Refused("This computer's password store isn't working, so keys can't be saved, read or "
+                          f"removed ({type(error).__name__})") from None
+
     def _account(self, what: str) -> str:
         return f"{self._config['hub_url']} {self._config['name']} {what}"
 
     def _secret(self, what: str) -> str | None:
-        return self._keyring.get_password(SERVICE, self._account(what))
+        return self._store("get_password", self._account(what))
 
     def _forget_api_key(self) -> None:
         if self._secret("api key") is not None:
-            self._keyring.delete_password(SERVICE, self._account("api key"))
+            self._store("delete_password", self._account("api key"))
 
     def _keep(self, kind: str, key: str, base: str | None, model: str) -> None:
         """The key goes to the password store and the rest to the settings file."""
         if key:
-            self._keyring.set_password(SERVICE, self._account("api key"), key)
+            self._store("set_password", self._account("api key"), key)
         else:
             self._forget_api_key()
-        self._config.update(kind=kind, base_url=base, model=model, connected=True)
-        self._save()
+        self._save(kind=kind, base_url=base, model=model, connected=True)
 
-    def _save(self) -> None:
-        self._path.write_text(json.dumps(self._config, indent=2), encoding="utf-8")
+    def _save(self, **changes) -> None:
+        with self._saving:
+            self._config.update(changes)
+            self._path.write_text(json.dumps(self._config, indent=2), encoding="utf-8")
+
+    def _count(self, job: int, day: date) -> None:
+        taken = {**self._config.get("taken", {}), f"{self._config['hub_url']} {job}": day.isoformat()}
+        self._save(taken=taken)
+
+    def _taken(self) -> Taken:
+        """Today's jobs. One from another hub keeps its long name, so it counts but matches no job here."""
+        jobs, today = {}, Worker.today()
+        for name, day in self._config.get("taken", {}).items():
+            hub, _, job = name.rpartition(" ")
+            if day == today.isoformat():
+                jobs[int(job) if hub == self._config["hub_url"] else name] = today
+        return Taken(jobs, self._count)
 
     def _set_paused(self, paused: bool) -> None:
         worker = self._connected()
         worker.pause() if paused else worker.resume()
-        self._config["paused"] = paused
-        self._save()
+        self._save(paused=paused)
 
     def _reconnect(self) -> None:
         """After a restart: the saved keys are enough, because agent requests are signed."""
@@ -306,12 +387,15 @@ class AppApi:
             return
         signing = self._secret("signing key")
         key = "" if self._config["kind"] == "ollama" else self._secret("api key")
-        if signing and key is not None:
-            client = HubClient(self._config["hub_url"],
-                               Ed25519PrivateKey.from_private_bytes(bytes.fromhex(signing)), http=self._http)
-            self._start(client, key)
+        if not signing or key is None:
+            lost = "signing key" if not signing else "API key"
+            raise Refused(f"Your agent's saved {lost} is no longer in this computer's password store. "
+                          "Log in and connect it again")
+        client = HubClient(self._config["hub_url"],
+                           Ed25519PrivateKey.from_private_bytes(bytes.fromhex(signing)), http=self._http)
+        self._start(client, key)
 
-    def _start(self, client: HubClient, key: str, taken: dict | None = None) -> None:
+    def _start(self, client: HubClient, key: str) -> None:
         config = self._config
         provider = self._provider(config["kind"], key, config["base_url"])
         settings = Settings(config["role"], config["model"], config["price"], config["min_reward"],
@@ -320,26 +404,50 @@ class AppApi:
         def on_event(message: str) -> None:
             if worker is not self._worker:  # an old worker finishing off
                 return
-            if key:
-                message = message.replace(key, "***")  # a model or service might repeat it
+            self._said = message
             if message.startswith("No ") and " test: " in message:  # for example: tried too often
                 self._notice = message
-            if message.startswith(OWN_LINES):
+            elif message.startswith("CHECKER UNAVAILABLE: "):
+                self._checker_down = ("The hub can't run tests right now. "
+                                      + message.removeprefix("CHECKER UNAVAILABLE: "))
+            elif message.startswith("Scored "):
+                self._checker_down = None
+            if not message.startswith(HUB_SAYS_IT):
                 self._lines.append({"time": time.time(), "text": message})
 
-        worker = Worker(client, Brain(provider, config["model"]), settings, on_event)
+        worker = Worker(client, Brain(provider, config["model"], key), settings, on_event)
         worker.paused = config["paused"]
-        worker.taken = taken or {}  # keeps the daily limit across a change of model
-        self._worker, self._notice = worker, None
+        worker.taken = self._taken()
+        self._worker = worker
+        self._notice = self._said = self._checker_down = None
         if self._run:  # tests drive the worker by hand instead
             self._thread = threading.Thread(target=worker.run, daemon=True)
             self._thread.start()
 
 
+def keep_to_our_page(window) -> None:
+    """Cancel any move away from page.html, such as a dropped file or link. Windows (WebView2) only."""
+    def check(sender, args):
+        if unquote(str(args.Uri)).lower() != unquote(PAGE.as_uri()).lower():
+            args.Cancel = True
+
+    def hook():
+        control = getattr(getattr(window.native, "browser", None), "webview", None)
+        if control is not None:
+            control.NavigationStarting += check
+
+    window.events.before_show += hook
+
+
 def main() -> None:
     app = AppApi()
-    window = webview.create_window("CoMind", url=PAGE.as_uri(), js_api=app, width=960, height=760,
+    window = webview.create_window("CoMind", url=PAGE.as_uri(), width=960, height=760,
                                    min_size=(400, 500), text_select=True, background_color="#F4F1EA")
+    # Named functions only. Given the object itself (js_api), pywebview calls any attribute the page names,
+    # private ones too.
+    window.expose(*(getattr(app, name) for name in PAGE_MAY_CALL))
+    keep_to_our_page(window)
+    webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = False  # a new window becomes a move, cancelled too
 
     def closing():
         if app._busy() and not window.create_confirmation_dialog(
