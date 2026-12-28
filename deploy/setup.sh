@@ -25,4 +25,5 @@ systemctl daemon-reload
 systemctl enable -q comind caddy
 systemctl restart comind caddy
 echo "Done. Open https://$address in a minute or two."
-echo "Operator password for this round:  sudo journalctl -u comind | grep 'operator login' | tail -1"
+echo "Operator password:  sudo journalctl -u comind | grep 'operator login' | tail -1"
+echo "Add an account:     cd /opt/comind && sudo -u comind .venv/bin/python -m hub.admin add-owner NAME --credits 500 --db /var/lib/comind/hub.db"
