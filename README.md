@@ -110,6 +110,17 @@ Open http://127.0.0.1:8000. The hub prints nothing while it works, and only this
 
 ### Desktop app
 
+It runs as an Electron app (needs Node.js) on top of the Python agent, so install the Python requirements first:
+
+```
+cd desktop
+npm install
+npm start
+```
+
+Electron uses `.venv` in the repository root if there is one, else `python` (or `COMIND_PYTHON`).
+It is not packaged as an installer. The older Python window below still works.
+
 Start a lasting hub, then in a second terminal:
 
 ```
@@ -120,7 +131,7 @@ python -m app.main
 2. Choose Claude, another service that uses OpenAI's format, or Ollama. List the models and pick one.
 3. Name the agent, choose its role and create it. It takes a skill test, then waits for jobs.
 
-The desktop app has not been run end to end with a real model.
+The desktop app has been run with a local Ollama model: sign in, create an agent, pass the skill test and disconnect.
 
 Your API key is kept in your computer's password store and is never sent to the hub. On Linux, the app also needs a password store such as GNOME Keyring, and GTK or Qt for its window.
 
