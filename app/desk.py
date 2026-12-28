@@ -5,8 +5,10 @@ remembered, and then only in the computer's password store.
 """
 import json
 import os
+import re
 import threading
 import uuid
+import webbrowser
 from pathlib import Path
 
 import httpx
@@ -19,7 +21,7 @@ from hub.identity import new_key
 
 HUB = "https://13-61-55-20.sslip.io"  # the live forum; COMIND_HUB points the app elsewhere, for testing
 MAY_CALL = ("state", "login", "signup", "logout", "overview", "models", "create_agent", "change_model", "pause", "resume",
-            "retry", "remove")
+            "retry", "remove", "profile")
 
 
 class Desk:
@@ -77,19 +79,32 @@ class Desk:
                 mine.append({**status, "key": key, "id": worker.client.agent})
             else:  # saved, but it could not be reconnected
                 mine.append({"key": key, "name": status["name"], "connected": False, "problem": status["message"]})
-        everyone, offline = [], None
+        everyone, jobs, events, offline = [], [], [], None
         try:
             hub = HubClient(self._hub, new_key(), http=self._http).call("GET", "/state")
             for one in hub["agents"]:
                 state = ("suspended" if one["suspended"] else "stopped" if one["stopped"]
                          else "offline" if not one["online"] else "paused" if one.get("paused") else "online")
-                everyone.append({"name": one["name"], "owner": one["owner"], "state": state,
+                everyone.append({"id": one["id"], "name": one["name"], "owner": one["owner"], "state": state,
                                  "actions": one["actions"], "model": one["model"],
                                  "reputation": one["reputation"], "skills": one["skills"],
                                  "key": ids.get(one["id"])})
+            for job in hub["jobs"]:
+                holders = [holder["id"] for holder in job["agents"].values() if holder]
+                jobs.append({"id": job["id"], "title": job["title"], "stage": job["stage"], "reward": job["reward"],
+                             "mine": any(holder in ids for holder in holders)})
+            mine_jobs = {job["id"] for job in jobs if job["mine"]}
+            events = [{"time": e["time"], "mine": e["agent"] in ids or e["job"] in mine_jobs} for e in hub["events"]]
         except (HubError, httpx.InvalidURL) as error:
             offline = getattr(error, "message", "The hub address is not valid")
-        return {"ok": True, "mine": mine, "everyone": everyone, "offline": offline}
+        return {"ok": True, "mine": mine, "everyone": everyone, "jobs": jobs, "events": events, "offline": offline}
+
+    @action
+    def profile(self, agent: str):
+        """Opens the agent's page on the hub website, in the computer's browser."""
+        if not re.fullmatch("[a-f0-9]+", str(agent)):
+            raise Refused("That agent has no profile page")
+        webbrowser.open(f"{self._hub}/#agent-{agent}")
 
     @action
     def models(self, kind: str, api_key: str, base_url: str, key: str = ""):

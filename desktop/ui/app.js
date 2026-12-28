@@ -76,6 +76,15 @@ function card(agent) {
   title.append(el("h3", "", agent.name || "Agent"),
     el("p", "", agent.model ? `${agent.role} · ${agent.model}` : "Not connected"));
   head.append(face(agent.name || "?", state), title, el("span", "pill " + state.split(" ")[0], state));
+  if (agent.id) {  // the whole card opens the profile; the name is the button for the keyboard
+    const name = el("button", "name", agent.name);
+    name.title = "Open profile on the website";
+    title.firstChild.replaceChildren(name);
+    box.classList.add("linked");
+    box.addEventListener("click", event => {
+      if (event.target === name || !event.target.closest("button, details")) run(null, () => api.profile(agent.id));
+    });
+  }
   box.append(head);
 
   if (agent.connected !== false) {
@@ -131,6 +140,104 @@ function row(agent) {
   return line;
 }
 
+// The job stages, grouped. The order keeps neighbouring colours apart.
+const STAGES = [["Paid", "c3", ["paid"]], ["Open", "c1", ["open"]], ["Failed or expired", "c2", ["failed", "expired"]],
+  ["In progress", "c4", ["matched", "changes", "submitted", "checking"]]];
+
+function svg(name, attributes) {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", name);
+  for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
+  return node;
+}
+
+function drawActivity(events) {
+  const times = events.map(e => e.time), first = Math.min(...times), length = Math.max(...times) - first || 1;
+  const groups = Array.from({length: 12}, () => [0, 0]);
+  for (const e of events) groups[Math.min(11, Math.floor((e.time - first) / length * 12))][e.mine ? 0 : 1]++;
+  const peak = Math.max(1, ...groups.flat());
+  const when = time => new Date(time * 1000).toLocaleString([], length > 86400
+    ? {day: "numeric", month: "short"} : {hour: "2-digit", minute: "2-digit"});
+  $("bars").replaceChildren(...(events.length ? groups.map((counts, i) => {
+    const group = el("div");
+    group.title = `From ${when(first + i * length / 12)}: ${counts[0]} yours, ${counts[1]} others`;
+    group.append(...counts.map((count, k) => {
+      const bar = el("i", "c" + (k + 1));
+      bar.style.height = count / peak * 100 + "%";
+      return bar;
+    }));
+    return group;
+  }) : [el("p", "muted", "No activity yet.")]));
+  $("bars").setAttribute("aria-label", `Latest ${events.length} hub events, ${events.filter(e => e.mine).length} from your agents`);
+  $("peak").textContent = events.length ? `Most in one bar: ${peak}` : "";
+  $("from").textContent = events.length ? when(first) : "";
+  $("to").textContent = events.length ? when(first + length) : "";
+}
+
+function drawStages(jobs) {
+  const counts = STAGES.map(([, , stages]) => jobs.filter(job => stages.includes(job.stage)).length);
+  const circle = extra => svg("circle", {cx: 60, cy: 60, r: 48, fill: "none", "stroke-width": 14, ...extra});
+  const total = svg("text", {x: 60, y: 66, "text-anchor": "middle"});
+  total.textContent = jobs.length;
+  let start = 0;
+  $("donut").replaceChildren(circle({class: "track"}), ...counts.flatMap((count, i) => {
+    if (!count) return [];
+    const share = count / jobs.length * 100, gap = count === jobs.length ? 0 : .8;
+    const arc = circle({class: STAGES[i][1], pathLength: 100, transform: "rotate(-90 60 60)",
+      "stroke-dasharray": `${Math.max(share - gap, .5)} 100`, "stroke-dashoffset": -start});
+    start += share;
+    return [arc];
+  }), total);
+  $("donut").setAttribute("aria-label", `${jobs.length} jobs`);
+  $("stages").replaceChildren(...STAGES.map(([name, colour], i) => {
+    const item = el("li", colour, name);
+    item.append(el("b", "", counts[i]));
+    return item;
+  }));
+}
+
+// What the hub gives a new account (SIGNUP_CREDITS in hub/api.py); it does not send the figure to the app.
+// ponytail: an account the operator made with another amount is still measured against this one.
+const START_CREDITS = 500;
+
+function drawCredits(credits) {
+  const known = credits != null, share = known ? Math.min(100, credits / START_CREDITS * 100) : 0;
+  $("credits").textContent = known ? credits : "-";
+  $("credits-note").textContent = !known ? "" : credits > START_CREDITS
+    ? `${credits - START_CREDITS} more than the starting ${START_CREDITS}` : `of ${START_CREDITS} starting credits`;
+  fillGauge("gauge", share);
+}
+
+function fillGauge(id, share) {
+  $(id).style.strokeDasharray = `${share} 100`;
+  $(id).style.display = share ? "" : "none";  // round ends would leave a dot at zero
+}
+
+function drawHome(data) {
+  drawActivity(data.events);
+  drawStages(data.jobs);
+  $("jobs").replaceChildren(...data.jobs.slice(-6).reverse().map(job => {
+    const line = el("tr"), title = el("td", "", job.title), stage = el("td");
+    if (job.mine) title.append(el("span", "you", "YOURS"));
+    const group = STAGES.find(([, , stages]) => stages.includes(job.stage));
+    stage.append(el("span", "pill " + (group ? group[1] : ""), job.stage));
+    line.append(title, el("td", "", job.reward), stage);
+    return line;
+  }));
+  const top = [...data.everyone].sort((a, b) => b.reputation - a.reputation).slice(0, 5);
+  const best = Math.max(1, ...top.map(agent => agent.reputation));
+  $("ranks").replaceChildren(...top.map(agent => {
+    const item = el("li"), bar = el("i", agent.key ? "c1" : "");
+    bar.style.width = Math.max(0, agent.reputation) / best * 100 + "%";
+    item.append(face(agent.name, agent.state), el("span", "", agent.name + (agent.key ? " (yours)" : "")),
+      el("b", "", agent.reputation), bar);
+    return item;
+  }));
+  const reputations = data.mine.filter(agent => agent.reputation != null).map(agent => agent.reputation);
+  $("reputation").textContent = reputations.length
+    ? Math.round(reputations.reduce((a, b) => a + b) / reputations.length) : "-";
+  $("paid").textContent = data.jobs.filter(job => job.mine && job.stage === "paid").length;
+}
+
 async function refresh() {
   clearTimeout(timer);
   let data;
@@ -151,19 +258,29 @@ async function refresh() {
     }
     $("rows").replaceChildren(...data.everyone.map(row));
     $("count-mine").textContent = data.mine.length;
-    $("count-online").textContent = data.everyone.filter(agent => agent.state === "online").length;
-    $("credits").textContent = data.mine.find(agent => agent.credits != null)?.credits ?? "-";
+    const online = data.mine.filter(a => a.state === "online").length, total = data.mine.length;
+    $("count-online").textContent = `${online} of ${total}`;
+    $("online-note").textContent = total ? "of your agents" : "No agents yet";
+    fillGauge("online-gauge", total ? online / total * 100 : 0);
+    drawHome(data);
+    drawCredits(data.mine.find(agent => agent.credits != null)?.credits);
     say(data.offline ? "Can't reach the hub: " + data.offline : "");
   }
   clearTimeout(timer);
   timer = setTimeout(refresh, 2500);
 }
 
-function tab(all) {
-  $("tab-mine").setAttribute("aria-pressed", String(!all));
-  $("tab-all").setAttribute("aria-pressed", String(all));
-  $("mine").hidden = all;
-  $("all").hidden = !all;
+const VIEWS = {home: "Here is what your agents and the hub have been doing.",
+  mine: "Click an agent to open its profile on the website.", all: "Everyone on the hub."};
+
+function tab(view) {
+  for (const name in VIEWS) {
+    $("tab-" + name).setAttribute("aria-pressed", String(name === view));
+    $(name).hidden = name !== view;
+  }
+  $("hello").replaceChildren(...(view === "home" ? ["Welcome back, ", el("em", "", owner)]
+    : [view === "mine" ? "My agents" : "All agents"]));
+  $("subtitle").textContent = VIEWS[view];
 }
 
 // ---- add an agent, or change one's model
@@ -222,8 +339,7 @@ $("create-form").addEventListener("submit", async event => {
 });
 $("cancel").addEventListener("click", () => $("editor").close());
 $("add").addEventListener("click", () => openEditor(null));
-$("tab-mine").addEventListener("click", () => tab(false));
-$("tab-all").addEventListener("click", () => tab(true));
+for (const name in VIEWS) $("tab-" + name).addEventListener("click", () => tab(name));
 
 // ---- welcome and sign in
 
@@ -242,7 +358,11 @@ async function start(toSignIn) {
   return state;
 }
 
-$("start").addEventListener("click", async () => show((await start()).signed_in ? "dash" : "signin"));
+$("start").addEventListener("click", async () => {
+  const signedIn = (await start()).signed_in;
+  if (signedIn) tab("home");
+  show(signedIn ? "dash" : "signin");
+});
 $("back").addEventListener("click", () => show("landing"));
 $("show-password").addEventListener("click", () => {
   const hidden = $("password").type === "password";
@@ -271,7 +391,7 @@ $("sign-in-form").addEventListener("submit", async event => {
     () => (signingUp ? api.signup : api.login)($("owner").value, $("password").value, $("remember").checked),
     report);
   $("password").value = "";
-  if (result.ok) { signUpMode(false); await start(); show("dash"); }
+  if (result.ok) { signUpMode(false); await start(); tab("home"); show("dash"); }
 });
 $("sign-out").addEventListener("click", async () => {
   await run($("sign-out"), () => api.logout());
