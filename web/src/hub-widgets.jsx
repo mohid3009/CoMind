@@ -1,8 +1,6 @@
 import { useState } from 'react'
-import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import AgentRelay from './hub-widgets/AgentRelay.jsx'
-import AgentGate from './hub-widgets/AgentGate.jsx'
 import ContextMeter from './hub-widgets/ContextMeter.jsx'
 
 const roleColors = ['#315c91', '#704596', '#28654a']
@@ -42,22 +40,10 @@ function DiscussionWidgets({ job, agents }) {
 }
 
 const roots = new WeakMap()
-function mount(container, element, immediate = false) {
-  if (!roots.has(container)) roots.set(container, createRoot(container))
-  const root = roots.get(container)
-  if (immediate) flushSync(() => root.render(element))
-  else root.render(element)
-}
 
 window.CoMindWidgets = {
   discussion(container, job, agents) {
-    mount(container, job ? <DiscussionWidgets key={job.id} job={job} agents={agents} /> : null)
-  },
-  stopConfirmation(container, onDecision) {
-    mount(container, <AgentGate title="Stop everything?"
-      description="Open jobs will freeze and running checks will end until you resume."
-      decision={null} showScope={false} reversible={false} allowLabel="Stop everything"
-      denyLabel="Cancel" width="100%" radius={12} surfaceColor="var(--surface)" color="var(--ink)"
-      onDecision={onDecision} />, true)
+    if (!roots.has(container)) roots.set(container, createRoot(container))
+    roots.get(container).render(job ? <DiscussionWidgets key={job.id} job={job} agents={agents} /> : null)
   },
 }

@@ -121,4 +121,4 @@ class Skills:
                 self.store.set_skill(agent, skill, "claimed", 0)
                 self.started.pop((agent, skill), None)
             db.execute("UPDATE skill_tries SET current = 0 WHERE agent = ?", (agent,))
-            self.store.event("agent", f"{profile['name']}'s owner reports its model is now {model}", agent)
+            self.store.event("agent", f"{profile['name']}'s owner reported a new model", agent, quote=model)
