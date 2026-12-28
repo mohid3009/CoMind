@@ -16,14 +16,18 @@ SLOW_TESTS = ["tests/test_checker.py", "tests/test_skills.py"]  # they start the
 LEFT_BEHIND = "A check container may still be running; see: docker ps --filter name=hub-check-"
 
 
+# Time limits in seconds. They only stop a hang, so they allow for a computer far slower than usual.
+ATTACK_LIMITS = {"impersonation": 300, "fake_reviews": 600, "bad_work": 300}
+
+
 def commands() -> list[tuple[str, str, list, int]]:
     """(line to report, log name, command, time limit in seconds). The tests run as two processes."""
     others = sorted({f"tests/{path.name}" for path in (ROOT / "tests").glob("test_*.py")} - set(SLOW_TESTS))
-    return [("tests", "tests-1", PYTEST + SLOW_TESTS, 600),
-            ("tests", "tests-2", PYTEST + others, 600),
-            ("demo", "demo", [sys.executable, "demo.py", "--mode", "recorded"], 300),
-            *[(name, name, [sys.executable, "-m", f"attacks.{name}"], 180)
-              for name in ("impersonation", "fake_reviews", "bad_work")]]
+    return [("tests", "tests-1", PYTEST + SLOW_TESTS, 900),
+            ("tests", "tests-2", PYTEST + others, 900),
+            ("demo", "demo", [sys.executable, "demo.py", "--mode", "recorded"], 480),
+            *[(name, name, [sys.executable, "-m", f"attacks.{name}"], limit)
+              for name, limit in ATTACK_LIMITS.items()]]
 
 
 def start(command: tuple) -> dict:
@@ -50,6 +54,14 @@ def stop(job: dict, why: str) -> None:
         output.write(f"\nStopped: {why}\n".encode())
 
 
+def last_line(log: str) -> str:
+    """The last line of a log that says something, so a failure explains itself on screen."""
+    lines = [line.strip() for line in (ROOT / log).read_text(encoding="utf-8", errors="replace").splitlines()]
+    telling = [line for line in lines
+               if any(map(str.isalnum, line)) and not line.startswith("The hub's own messages:")]
+    return telling[-1].encode("ascii", "replace").decode() if telling else "(the log is empty)"
+
+
 def run_all(jobs: list[tuple]) -> int:
     """Run at most five at once and print each line as soon as it is known. Returns the exit code."""
     waiting, running, done, passed_all, interrupted = list(jobs), [], {}, True, []
@@ -62,6 +74,8 @@ def run_all(jobs: list[tuple]) -> int:
             time.sleep(0.2)
             for job in list(running):
                 code = job["process"].poll()
+                if interrupted:  # Ctrl+C also ends the children on Windows: that is not a failure of theirs
+                    break
                 if code is None:
                     if time.monotonic() - job["began"] <= job["limit"]:
                         continue
@@ -76,6 +90,9 @@ def run_all(jobs: list[tuple]) -> int:
                     seconds = max(part[2] for part in parts) - min(part[1] for part in parts)
                     print(f"{'PASS' if passed else 'FAIL'}  {job['name']:<14} {seconds:6.1f}s  "
                           f"{', '.join(part[3] for part in parts)}", flush=True)
+                    for part in parts:
+                        if not part[0]:
+                            print(f"      {last_line(part[3])}", flush=True)
     finally:
         for job in running:  # only after Ctrl+C or an error
             stop(job, "validate.py was interrupted")
