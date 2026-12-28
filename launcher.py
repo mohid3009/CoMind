@@ -21,6 +21,7 @@ class LocalHub:
     url: str
     operator_token: str
     output = None  # a file for the hub's own messages; None shows them
+    port = 0  # 0 picks a free one
 
     def __enter__(self):
         self.agents, self.process = [], None
@@ -38,9 +39,11 @@ class LocalHub:
         store = Store(database)
         store.add_owner("operator", password, 0, operator=True)
         store.db.close()
-        with socket.socket() as probe:
-            probe.bind(("127.0.0.1", 0))
-            port = probe.getsockname()[1]
+        port = self.port
+        if not port:
+            with socket.socket() as probe:
+                probe.bind(("127.0.0.1", 0))
+                port = probe.getsockname()[1]
         self.url = f"http://127.0.0.1:{port}"
         # The hub has no use for AI keys or agent settings, so it gets none.
         env = {key: value for key, value in os.environ.items()

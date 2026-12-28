@@ -196,6 +196,23 @@ def recording(run_job) -> dict:
     return job
 
 
+def anything_stopped(hub: LocalHub) -> bool:
+    try:
+        return (any(agent["stopped"] for agent in hub._request("GET", "/state")["agents"])
+                or hub._request("GET", "/totals")["all_stopped"])
+    except httpx.HTTPError:
+        if hub.process.poll() is not None:
+            raise
+        return True  # it is only slow, so look again rather than risk undoing a stop
+
+
+def stay_open(hub: LocalHub, minutes: float) -> None:
+    """Return after this many minutes, but never while anything is stopped: a new round would undo the stop."""
+    end = time.monotonic() + minutes * 60
+    while time.monotonic() < end or anything_stopped(hub):
+        time.sleep(1)
+
+
 def run(hub: DemoHub, mode: str) -> dict:
     show(f"CoMind demo. {label(mode)}.")
     show("The hub, skill tests, matching, checks and payments are real.")
@@ -228,11 +245,16 @@ def main() -> int:
     parser.add_argument("--mode", choices=["recorded", "live", "record"],
                         default=os.environ.get("AGENT_MODE", "recorded"))
     parser.add_argument("--serve", action="store_true", help="keep the hub open after the job until Ctrl+C")
+    parser.add_argument("--port", type=int, default=0, help="the page's port; a free one if left out")
+    parser.add_argument("--minutes", type=float, help="with --serve: end after this long, so a service can start "
+                                                      "a new round (waits while anything is stopped)")
     parser.add_argument("--provider", choices=["claude", "ollama"], help="for live and record")
     parser.add_argument("--model", help="for live and record")
     args = parser.parse_args()
     if args.mode == "recorded" and (args.provider or args.model):
         parser.error("--provider and --model are for --mode live or record")
+    if args.minutes is not None and not args.serve:
+        parser.error("--minutes needs --serve")
     if args.provider == "ollama":
         os.environ.update(OLLAMA)
         os.environ.setdefault("AGENT_MODEL", OLLAMA_MODEL)
@@ -245,18 +267,28 @@ def main() -> int:
             os.environ["AGENT_MODEL"] = recorded_model()
         elif os.environ.get("AGENT_PROVIDER", "claude") == "claude":
             providers.api_key()  # fail now if there is no key
-        with DemoHub() as hub:
+        hub = DemoHub()
+        hub.port = args.port
+        with hub:
             if args.serve:  # first, so people can watch the job happen in the browser
                 address = f"The page is at {hub.url}  (operator login: operator / {hub.operator_password})"
                 show(address)
                 if sys.stdin.isatty():
                     with contextlib.suppress(EOFError):  # Windows calls its null device a terminal
                         input("Open it, then press Enter to start the job...")
-            job = recording(lambda: run(hub, args.mode)) if args.mode == "record" else run(hub, args.mode)
+            try:
+                job = recording(lambda: run(hub, args.mode)) if args.mode == "record" else run(hub, args.mode)
+            except (Failed, httpx.HTTPError):
+                if args.minutes is not None:  # perhaps because a person stopped the agents
+                    stay_open(hub, 0)
+                raise
             paid = job["stage"] == "paid"
             if args.serve:
                 show(address)
                 show("The hub stays open. Press Ctrl+C to stop.")
+                if args.minutes is not None:
+                    stay_open(hub, args.minutes)
+                    return 0
                 try:
                     while True:
                         time.sleep(1)

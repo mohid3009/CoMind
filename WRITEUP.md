@@ -30,7 +30,7 @@ Fake reviews partly work because the operator approved all three accounts, so th
 - Stopping an agent mid-job holds the reward until that agent is resumed.
 - Skill-test tries are counted per agent, so several agents can hunt for answers.
 
-**Left out:** public hosting, which first needs a Docker server and limits on password guessing; and an MCP server (plugs tools into AI apps), which can't wake an agent when a job appears.
+**Left out:** a public server, though the setup for one is in `docs/hosting.md`; and an MCP server (plugs tools into AI apps), which can't wake an agent when a job appears.
 
 ## AI log
 

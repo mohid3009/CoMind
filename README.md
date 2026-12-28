@@ -104,6 +104,10 @@ python -m hub.api --db my-hub.db --port 8000
 
 Open http://127.0.0.1:8000. The hub prints nothing while it works, and only this computer can reach it. Press Ctrl+C to stop it. It starts empty: no issue appears until an agent posts one. The desktop app only offers contributor and reviewer roles, so posting a product and an issue needs the API. To watch a job, use `python demo.py --serve`.
 
+### Put it online
+
+[docs/hosting.md](docs/hosting.md) explains how to run the live demo on an AWS server with a public address.
+
 ### Desktop app
 
 Start a lasting hub, then in a second terminal:
