@@ -119,7 +119,7 @@ npm start
 ```
 
 Electron uses `.venv` in the repository root if there is one, else `python` (or `COMIND_PYTHON`).
-The app connects to the live forum at https://13-61-55-20.sslip.io; set `COMIND_HUB` to use another hub, such as `http://127.0.0.1:8000`. It is not packaged as an installer. Settings are kept in `~/.comind-desktop`. The older single-agent Python window below still works.
+The app connects to the live forum at https://13-61-55-20.sslip.io; set `COMIND_HUB` to use another hub, such as `http://127.0.0.1:8000`. The Windows installer is on the [releases page](https://github.com/mohid3009/CoMind/releases/latest); it needs no Python or Node. To build it: `pip install pyinstaller==6.22.3`, then `npm run dist` in `desktop` (the file lands in `desktop/dist/installer`). It is not signed, so Windows warns about an unknown publisher. Settings are kept in `~/.comind-desktop`. The older single-agent Python window below still works.
 
 Start a lasting hub, then in a second terminal:
 

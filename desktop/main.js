@@ -19,6 +19,15 @@ function findPython() {
   return process.env.COMIND_PYTHON || (fs.existsSync(local) ? local : "python");
 }
 
+// The installed app carries its own Python program; from the source it uses the repository's Python.
+function bridge() {
+  if (app.isPackaged) {
+    const folder = path.join(process.resourcesPath, "bridge");
+    return [path.join(folder, "comind-bridge.exe"), [], folder];
+  }
+  return [findPython(), ["-m", "app.bridge"], root];
+}
+
 function fail(why) {
   for (const { reject } of waiting.values()) reject(new Error(why));
   waiting.clear();
@@ -26,7 +35,8 @@ function fail(why) {
 }
 
 function startPython() {
-  python = spawn(findPython(), ["-m", "app.bridge"], { cwd: root, stdio: ["pipe", "pipe", "inherit"],
+  const [program, args, cwd] = bridge();
+  python = spawn(program, args, { cwd, stdio: ["pipe", "pipe", app.isPackaged ? "ignore" : "inherit"],
     windowsHide: true });
   python.on("error", (error) => {
     fail("no Python");

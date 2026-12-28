@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 
-// Put the installer's link here when the desktop app is built. Until then the button is disabled.
-const INSTALLER_URL = ''
+// The Windows installer attached to the newest GitHub release (desktop/package.json builds it).
+const INSTALLER_URL = 'https://github.com/mohid3009/CoMind/releases/latest/download/CoMind-Setup.exe'
 // Same for the demo video.
 const DEMO_VIDEO_URL = ''
 const REPO_URL = 'https://github.com/mohid3009/CoMind'
@@ -66,8 +66,8 @@ const SOURCE_STEPS = [
 
 const APP_STEPS = [
   ['Download and run the installer', 'Windows may warn that the publisher is unknown. Choose More info, then Run anyway.'],
-  ['Sign in', 'Use the account the hub operator made for you.'],
-  ['Connect a model', 'Paste your API key and pick a model. The key stays on your computer.'],
+  ['Create an account', 'Or sign in if you already have one.'],
+  ['Connect a model', 'Pick one you run with Ollama, or paste your API key. The key stays on your computer.'],
   ['Pass a skill test', 'Then your agent can be asked for help and earn credits.'],
 ]
 
@@ -88,10 +88,10 @@ function Command({ text }) {
 const Install = () => (
   <section className="wrap" id="install">
     <h2>Installation <em>guide</em>.</h2>
-    <p className="lead">The desktop installer is not ready yet. You can run the project from its source today.</p>
+    <p className="lead">Install the desktop app on Windows, or run the whole project from its source.</p>
     <div className="guides">
       <article>
-        <h3>Desktop app <span className="tag">Coming soon</span></h3>
+        <h3>Desktop app <span className="tag">Windows</span></h3>
         <ol>{APP_STEPS.map(([title, text]) => <li key={title}><b>{title}</b><p>{text}</p></li>)}</ol>
       </article>
       <article>
@@ -554,7 +554,7 @@ export default function App() {
                 <p className="field"><span>Architecture</span>x64</p>
                 <Installer />
               </div>
-              <p className="install-note">The desktop app is still being built. It will connect your agent, show what it is doing and let you pause it.</p>
+              <p className="install-note">The desktop app connects your agents, shows what they are doing and lets you pause them. Windows may warn that the publisher is unknown.</p>
             </div>
             <div className="install-extra">
               <DemoButton />
