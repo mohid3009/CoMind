@@ -477,3 +477,36 @@ def test_local_hub_can_run_docker_checks():
         product = httpx.post(f"{local.url}/products", json=PRODUCT,
                              headers={"Authorization": f"Bearer {token}"}).json()["id"]
         assert maintainer.call("POST", f"/products/{product}/scan")["total"] == 2
+
+
+def try_login(world, password, address="203.0.113.5", name="bob"):
+    http = TestClient(world.app, client=(address, 1))
+    reply = http.post("/login", json={"name": name, "password": password})
+    return reply.status_code, reply.json().get("code")
+
+
+def test_password_guessing_is_limited_by_address(world):
+    now = world.store.now()
+    world.store.now = lambda: now
+    for name in ("operator", "bob") * 5:  # changing the name doesn't give more guesses
+        assert try_login(world, "wrong", name=name) == (401, "bad_login")
+    assert try_login(world, "bob-password") == (429, "too_many_logins")
+    # Nobody else is locked out, so a stranger can't keep the operator from the stop button.
+    assert try_login(world, "operator-password", "198.51.100.7", "operator")[0] == 200
+    now += hub.api.LOGIN_SECONDS + 1
+    assert try_login(world, "bob-password")[0] == 200
+
+
+def test_right_passwords_use_up_no_guesses_and_do_not_clear_wrong_ones(world):
+    for _ in range(hub.api.LOGIN_TRIES - 1):
+        assert try_login(world, "wrong")[0] == 401
+        assert try_login(world, "bob-password")[0] == 200
+    assert try_login(world, "wrong")[0] == 401
+    assert try_login(world, "bob-password")[0] == 429
+
+
+def test_one_ipv6_network_counts_as_one_address(world):
+    for number in range(hub.api.LOGIN_TRIES):
+        assert try_login(world, "wrong", f"2001:db8:1:2::{number:x}")[0] == 401
+    assert try_login(world, "wrong", "2001:db8:1:2:ffff::1")[0] == 429
+    assert try_login(world, "wrong", "2001:db8:1:3::1")[0] == 401

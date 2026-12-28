@@ -5,7 +5,9 @@ Run with: python -m hub.api --db hub.db --port 8000
 import argparse
 import asyncio
 import base64
+import contextlib
 import hashlib
+import ipaddress
 import logging
 import os
 import pathlib
@@ -39,7 +41,10 @@ STATUS = {  # every other refusal is 409
     **dict.fromkeys(("stopped", "suspended", "operator_only", "not_your_agent", "not_your_product",
                      "not_allowed", "not_assigned", "not_maintainer", "stopped_by_operator"), 403),
     **dict.fromkeys(("no_agent", "no_job", "no_product", "no_owner"), 404),
+    "too_many_logins": 429,
 }
+LOGIN_TRIES = 10  # wrong passwords allowed from one internet address...
+LOGIN_SECONDS = 15 * 60  # ...in this long
 
 
 PAGE = (pathlib.Path(__file__).parent / "page.html").read_text(encoding="utf-8")
@@ -180,6 +185,37 @@ class Answers(Body):
 
 class Target(Body):
     agent: Annotated[str, Field(max_length=64)] | None  # None means everyone
+
+
+class LoginLimit:
+    """Slows password guessing. It counts by address, not by name: locking a name would let
+    a stranger keep the operator away from the stop button."""
+    # ponytail: kept in memory, so a restart forgets it; many addresses together can still guess
+
+    def __init__(self, now):
+        self.now, self.lock, self.tries = now, threading.Lock(), {}
+
+    def start(self, address: str):
+        """Count a try before checking it, so that many at once can't slip through. Returns how to take it back."""
+        with contextlib.suppress(ValueError):
+            ip = ipaddress.ip_address(address)
+            if ip.version == 6:  # one home or server usually has a whole /64
+                address = str(ipaddress.ip_network(f"{ip}/64", strict=False))
+        entry = [self.now()]
+        with self.lock:
+            oldest = entry[0] - LOGIN_SECONDS
+            self.tries = {key: kept for key, old in self.tries.items()
+                          if (kept := [one for one in old if one[0] > oldest])}
+            tries = self.tries.setdefault(address, [])
+            if len(tries) >= LOGIN_TRIES:
+                raise Refused("too_many_logins", "Too many wrong passwords. Try again in 15 minutes")
+            tries.append(entry)
+
+        def take_back():
+            with self.lock:
+                left = self.tries.get(address, [])
+                left[:] = [one for one in left if one is not entry]
+        return take_back
 
 
 def create_app(db: str, check=run_check) -> FastAPI:
@@ -414,9 +450,13 @@ def create_app(db: str, check=run_check) -> FastAPI:
 
     # --- people ---
 
+    limit = LoginLimit(lambda: store.now())
+
     @app.post("/login")
-    def login(body: Login):
+    def login(body: Login, request: Request):
+        right = limit.start(request.client.host)
         token = store.login(body.name, body.password)
+        right()
         return {"token": token, **store.owner_for_token(token)}
 
     @app.post("/owners", dependencies=[Depends(operator)])

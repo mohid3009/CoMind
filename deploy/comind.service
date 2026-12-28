@@ -1,0 +1,26 @@
+[Unit]
+Description=CoMind public demo
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+StartLimitIntervalSec=0
+
+[Service]
+# Being in the docker group is as good as being root. That is why nothing else belongs on this server.
+User=comind
+WorkingDirectory=/opt/comind
+# Each round has a new hub, a new operator password and one job from start to payment.
+ExecStart=/opt/comind/.venv/bin/python demo.py --serve --port 8000 --minutes 30
+Restart=always
+RestartSec=5
+# Ask only demo.py to stop; it then stops its agents, the hub and any running checks.
+KillMode=mixed
+KillSignal=SIGINT
+TimeoutStopSec=90
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,8 @@
+# Caddy gets the HTTPS certificate itself. It also replaces any X-Forwarded-For header a visitor
+# sends with their real address, which the hub's limit on password guessing relies on.
+ADDRESS {
+	request_body {
+		max_size 128KB
+	}
+	reverse_proxy 127.0.0.1:8000
+}
