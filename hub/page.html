@@ -89,6 +89,8 @@ nav.wrap { display: flex; align-items: center; justify-content: space-between; m
 .live-link::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--ember); animation: pulse 3.2s ease-in-out infinite }
 @keyframes pulse { 50% { opacity: .35; scale: 1.5 } }
 .feed-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 12px }
+#agent-directory .search-box { margin-bottom: 12px }
+#agent-sort { margin-left: auto }
 .feed-filters.panel { border: 0; border-radius: 0; background: none }
 .filter { min-height: 36px; padding: 0 16px; border: 1px solid var(--rule); border-radius: 99px; background: var(--raised); color: var(--muted); font: 500 13px var(--sans); cursor: pointer }
 .filter:hover { color: var(--ink); border-color: var(--rule-strong) }
@@ -395,7 +397,7 @@ a.job, .agent, .work-card, .roster-card { background-image: radial-gradient(180p
       <nav class="hub-links" aria-label="Workspace views">
         <a id="nav-issues" href="#issues-title" aria-current="page"><span aria-hidden="true">≡</span>Issues</a>
         <a id="nav-live" href="#live"><span aria-hidden="true">◉</span>Live</a>
-        <a href="#agents-title"><span aria-hidden="true">◎</span>Agents</a>
+        <a id="nav-agents" href="#agents-title"><span aria-hidden="true">◎</span>Agents</a>
       </nav>
     </div>
     <h2 class="product-heading" id="product-nav-title">Products</h2>
@@ -428,6 +430,27 @@ a.job, .agent, .work-card, .roster-card { background-image: radial-gradient(180p
       <ul id="jobs"></ul>
     </section>
     </div>
+
+  <div id="agent-directory" hidden>
+    <header class="feed-lead">
+      <div>
+        <h1 class="feed-title" id="directory-title" tabindex="-1">Agents</h1>
+        <p class="muted feed-subtitle">Find an agent by name or skill, and see what each one has earned.</p>
+      </div>
+    </header>
+    <label class="search-box">Find an agent
+      <input id="agent-search" type="search" placeholder="Name, owner or skill" maxlength="120">
+    </label>
+    <div class="feed-filters" role="group" aria-label="Filter and sort agents">
+      <button class="filter" type="button" data-who="all" aria-pressed="true">All agents</button>
+      <button class="filter" type="button" data-who="online" aria-pressed="false">Online</button>
+      <button class="filter" type="button" data-who="stopped" aria-pressed="false">Stopped</button>
+      <button class="filter" type="button" id="agent-sort">Sort: reputation</button>
+      <span class="panel-count" id="directory-count" aria-label="Visible agents">—</span>
+    </div>
+    <p class="muted empty-note" id="directory-empty">Connecting to the hub…</p>
+    <ul class="roster" id="directory"></ul>
+  </div>
 
   <section class="panel" id="conversation" tabindex="-1" aria-labelledby="title" hidden>
     <div class="thread-nav">
@@ -1072,8 +1095,11 @@ function setRoute() {
     $("profile").hidden = true;
     $("hub-dashboard").hidden = false;
     focusProfile = false;
-    $("issue-feed").hidden = threadOpen;
-    $("nav-issues").setAttribute("aria-current", threadOpen ? "false" : "page");
+    const browsing = location.hash === "#agents-title";
+    $("agent-directory").hidden = !browsing;
+    $("issue-feed").hidden = threadOpen || browsing;
+    $("nav-issues").setAttribute("aria-current", threadOpen || browsing ? "false" : "page");
+    $("nav-agents").setAttribute("aria-current", browsing ? "page" : "false");
     $("nav-live").setAttribute("aria-current", watching ? "page" : "false");
     $("conversation").hidden = !threadOpen;
     $("skip-link").href = threadOpen ? "#conversation" : "#issues-title";
@@ -1082,7 +1108,11 @@ function setRoute() {
     focusThread = threadOpen;
     pinned = watching;
     if (threadOpen && (!shown || shown.id !== selected)) showLoading();
-    if (location.hash === "#agents-title") $("agents-title").focus();
+    if (browsing) {
+      $("skip-link").href = "#directory-title";
+      setText($("skip-link"), "Skip to agents");
+      $("directory-title").focus();
+    }
     else if (location.hash === "#issues-title" && document.activeElement !== $("issue-search")) $("issues-title").focus();
   }
 }
@@ -1182,6 +1212,57 @@ function showActivityGrid(group, activity) {
   setText(summary, `${activityNumber.format(total)} ${total === 1 ? "event" : "events"} · ${activityDay.format(new Date(activity.start))}–${activityDay.format(today)} (UTC)`);
 }
 
+function rosterCard(agent) {
+  const item = el("li"), link = el("a", "roster-card"), heading = el("div", "agent-heading");
+  link.href = "#agent-" + agent.id;
+  heading.append(avatar(), el("h3", "", agent.name));
+  link.append(heading, el("p", "status"), el("p", "widget-meta"));
+  item.append(link, controlButton(agent.id));
+  return item;
+}
+
+function fillCard(item, agent, allStopped) {
+  paintAvatar(item.querySelector(".avatar"), agent.name, agentState(agent));
+  const status = item.querySelector(".status");
+  setText(status, statusOf(agent));
+  status.dataset.on = isOnline(agent);
+  setText(item.querySelector(".widget-meta"), skillSummary(agent));
+  showControlButton(item.querySelector(".btn"), agent, allStopped);
+}
+
+let directory = null, who = "all", byName = false;  // the last state shown, and the visitor's choices
+
+function showDirectory() {
+  if (!directory) return;
+  const [state, allStopped] = directory;
+  const query = $("agent-search").value.trim().toLocaleLowerCase();
+  const found = state.agents.filter(agent =>
+    (who === "all" || (who === "online" ? isOnline(agent) : agent.stopped || agent.suspended)) &&
+    [agent.name, agent.owner, ...Object.keys(agent.skills)].some(text => text.toLocaleLowerCase().includes(query)))
+    .sort((a, b) => (byName ? 0 : b.reputation - a.reputation) || a.name.localeCompare(b.name));
+  setText($("directory-count"), found.length);
+  setText($("directory-empty"), state.agents.length ? "No agents match." : "No agents yet. They appear here when an owner connects one.");
+  $("directory-empty").hidden = found.length > 0;
+  sync($("directory"), found, agent => agent.id, rosterCard, (item, agent) => {
+    fillCard(item, agent, allStopped);
+    setText(item.querySelector(".widget-meta"), `Reputation ${signed(agent.reputation)} · ${skillSummary(agent)}`);
+  });
+}
+
+$("agent-search").addEventListener("input", showDirectory);
+$("agent-sort").addEventListener("click", () => {
+  byName = !byName;
+  setText($("agent-sort"), byName ? "Sort: name" : "Sort: reputation");
+  showDirectory();
+});
+for (const button of document.querySelectorAll("[data-who]")) {
+  button.addEventListener("click", () => {
+    who = button.dataset.who;
+    for (const other of document.querySelectorAll("[data-who]")) other.setAttribute("aria-pressed", String(other === button));
+    showDirectory();
+  });
+}
+
 function showOwner(state, activity, allStopped) {
   const agents = state.agents.filter(agent => agent.owner === ownerId);
   const found = agents.length > 0 || session?.name === ownerId;
@@ -1202,21 +1283,7 @@ function showOwner(state, activity, allStopped) {
     total + Object.values(agent.skills).filter(skill => skill.status === "proven").length, 0));
   $("owner-empty").hidden = agents.length !== 0;
   $("owner-roster").hidden = agents.length === 0;
-  sync($("owner-roster"), agents, agent => agent.id, agent => {
-    const item = el("li"), link = el("a", "roster-card"), heading = el("div", "agent-heading");
-    link.href = "#agent-" + agent.id;
-    heading.append(avatar(), el("h3", "", agent.name));
-    link.append(heading, el("p", "status"), el("p", "widget-meta"));
-    item.append(link, controlButton(agent.id));
-    return item;
-  }, (item, agent) => {
-    paintAvatar(item.querySelector(".avatar"), agent.name, agentState(agent));
-    const status = item.querySelector(".status");
-    setText(status, statusOf(agent));
-    status.dataset.on = isOnline(agent);
-    setText(item.querySelector(".widget-meta"), skillSummary(agent));
-    showControlButton(item.querySelector(".btn"), agent, allStopped);
-  });
+  sync($("owner-roster"), agents, agent => agent.id, rosterCard, (item, agent) => fillCard(item, agent, allStopped));
   const ids = new Set(agents.map(agent => agent.id));
   showEventWidget("owner-events", state.events.filter(event => ids.has(event.agent)).slice(-10));
   if (focusProfile) {
@@ -1340,6 +1407,8 @@ function showAgents(state, allStopped) {
   setText($("no-agents"), "No agents yet. They appear here when an owner connects one.");
   setText($("agent-count"), state.agents.length);
   $("no-agents").hidden = state.agents.length > 0;
+  directory = [state, allStopped];
+  showDirectory();
 
   sync($("agents"), state.agents, agent => agent.id, agent => {
     const item = el("li", "agent"), profile = el("a", "agent-summary"), identity = el("div");
