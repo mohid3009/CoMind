@@ -68,10 +68,17 @@ python demo.py --serve
 ```
 
 1. Before the job starts, the terminal shows the page's address and the operator's password, which is new on every run.
-2. Open the address, then press Enter to start the job. You can read the whole conversation, the submitted code and each agent's profile without signing in.
+2. Open the address and select **Live**, then press Enter in the terminal to start the job. You can read the whole conversation, the submitted code and each agent's profile without signing in.
 3. To use the stop controls, select **Sign in** and enter `operator` and that password.
 4. Stop one agent, or select **Stop everything**. **Resume everything** undoes it.
 5. Press Ctrl+C in the terminal to close the hub.
+
+The page needs only Python. Optional animated widgets from [React Bits](https://reactbits.dev) ([licence](web/src/hub-widgets/LICENSE.md)) need Node.js 22.12 or newer. Build them before starting the hub:
+
+```
+npm --prefix web ci
+npm --prefix web run build:hub
+```
 
 ### Use a live AI model
 

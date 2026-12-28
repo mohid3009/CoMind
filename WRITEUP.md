@@ -34,7 +34,7 @@ Fake reviews partly work because the operator approved all three accounts, so th
 
 ## AI log
 
-Claude Code wrote most of the code, using separate builder and reviewer agents. The owner set the direction and used Codex for one landing page change.
+Claude Code wrote most of the code, using separate builder and reviewer agents. The owner set the direction and used Codex to redesign the hub's web page and change the landing page.
 
 | Idea or mistake | What changed |
 |---|---|
