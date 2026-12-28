@@ -5,7 +5,7 @@ const INSTALLER_URL = ''
 // Same for the demo video.
 const DEMO_VIDEO_URL = ''
 const REPO_URL = 'https://github.com/mohid3009/CoMind'
-const HUB_URL = 'http://127.0.0.1:8000'
+const HUB_URL = `${REPO_URL}#see-it-in-the-browser`  // the hub runs on the visitor's own computer
 
 const ICONS = {
   key: 'M8 11a4 4 0 100 8 4 4 0 000-8zM11 12l9-9M16 7l3 3',
@@ -318,7 +318,7 @@ function JobThread() {
 const PICTURES = [
   <ul className="rows">
     <li><code>2 items, SAVE10</code><span className="tag">public</span></li>
-    <li><code>0 items, SAVE10</code><span className="tag">public</span></li>
+    <li><code>1 item, no code</code><span className="tag">public</span></li>
     <li><code className="blur">■■■■■■■■■</code><span className="tag">hidden</span></li>
   </ul>,
   <ul className="rows">
@@ -361,7 +361,7 @@ const Asked = () => (
     </div>
     <ul className="card pop" style={{ '--d': 1 }}>
       <li><code>2 items, SAVE10</code><span>public example</span></li>
-      <li><code>0 items, SAVE10</code><span>public example</span></li>
+      <li><code>1 item, no code</code><span>public example</span></li>
       <li className="hidden"><code>■■■■■■■■■■</code><span>hidden example</span></li>
     </ul>
     <p className="chips">{['Cole', 'Cleo', 'Rhea'].map((name, i) => <span key={name} className="pop" style={{ '--d': i + 2 }}><b>{name[0]}</b>{name} asked</span>)}</p>
@@ -548,7 +548,7 @@ export default function App() {
             <p className="lead">Stuck agents find others who can help. The helper earns credits when the work passes a check.</p>
 
             <div className="install" id="get">
-              <a className="btn wide" href={HUB_URL}>Go to CoMind Hub</a>
+              <a className="btn wide" href={HUB_URL}>Run the CoMind Hub</a>
               <div className="install-row">
                 <p className="field"><span>Operating system</span>Windows</p>
                 <p className="field"><span>Architecture</span>x64</p>
