@@ -40,6 +40,12 @@ def test_trust_beats_small_saving():
     assert best["name"] == "Cleo"
 
 
+def test_negative_reputation_cannot_win_on_price():
+    best, why = pick([offer("Cole", 0, 75), offer("Bad", -25, 1)], 80)
+    assert best["name"] == "Cole" and "1 offer(s)" in why
+    assert pick([offer("Bad", -25, 75), offer("Worse", -50, 1)], 80)[0]["name"] == "Worse"  # no one else
+
+
 def test_tie_goes_to_earliest():
     assert pick([offer("Cole"), offer("Cleo")], 80)[0]["name"] == "Cole"
 
@@ -349,9 +355,10 @@ def test_maintainer_skips_stopped_agents_and_picks_a_pair_with_different_owners(
 
     class Hub:
         def call(self, method, path, body=None):
-            if path == "/agents":
-                return [{"id": id, "owner": owner, "stopped": id == "stopped", "suspended": False}
-                        for id, owner in owners.items()]
+            if path == "/state":
+                return {"agents": [{"id": id, "owner": owner, "stopped": id == "stopped", "suspended": False}
+                                   for id, owner in owners.items()],
+                        "credits": {"owners": {"a": 500, "bob": 500, "carol": 500}}}
             if method == "GET":
                 return {"reward": 100, "offers": offers, "tags": []}
             sent.append(body)
@@ -360,9 +367,38 @@ def test_maintainer_skips_stopped_agents_and_picks_a_pair_with_different_owners(
     assert sent[0]["contributor_offer"] == 3 and sent[0]["reviewer_offer"] == 4
 
 
+@pytest.mark.parametrize("balances, chosen", [
+    ({"poor": 9, "bob": 10}, 2),  # the deposit on 100 credits is 10
+    ({"bob": 0}, None),  # no balance listed counts as none
+])
+def test_maintainer_skips_contributors_who_cannot_pay_the_deposit(balances, chosen):
+    def offer(id, agent, role, price):
+        return {"id": id, "agent": agent, "name": agent, "role": role, "price": price, "reputation": 0}
+
+    offers = [offer(1, "cheap", "contributor", 10), offer(2, "other", "contributor", 70),
+              offer(3, "rhea", "reviewer", 20)]
+    owners = {"cheap": "poor", "other": "bob", "rhea": "carol"}
+    sent = []
+
+    class Hub:
+        def call(self, method, path, body=None):
+            agents = [{"id": id, "owner": owner, "stopped": False, "suspended": False}
+                      for id, owner in owners.items()]
+            if path == "/agents":
+                return agents
+            if path == "/state":
+                return {"agents": agents, "credits": {"owners": balances}}
+            if method == "GET":
+                return {"reward": 100, "offers": offers, "tags": []}
+            sent.append(body)
+
+    maintainer._choose(Worker(Hub(), None, SETTINGS, lambda message: None), 1)
+    assert [body["contributor_offer"] for body in sent] == ([chosen] if chosen else [])
+
+
 def test_maintainer_waits_longer_for_live_models(monkeypatch):
     monkeypatch.delenv("AGENT_MODE", raising=False)
-    assert maintainer.patience() == 15
+    assert maintainer.patience() == 60
     for mode in ("live", "record"):
         monkeypatch.setenv("AGENT_MODE", mode)
         assert maintainer.patience() == 240
@@ -498,7 +534,8 @@ def test_an_unreplayable_set_is_not_saved(recorded, capsys, job, names, why):
     assert why in capsys.readouterr().out
 
 
-def test_a_failed_swap_keeps_both_sets(recorded, monkeypatch):
+@pytest.mark.parametrize("fails", ["the swap", "the copy"])
+def test_a_failed_save_names_the_complete_set(recorded, monkeypatch, fails):
     real = Path.rename
 
     def locked(self, target):
@@ -506,13 +543,56 @@ def test_a_failed_swap_keeps_both_sets(recorded, monkeypatch):
             raise PermissionError("in use")
         return real(self, target)
 
-    monkeypatch.setattr(Path, "rename", locked)
+    def half_copy(source, target):
+        Path(target).mkdir()
+        raise OSError("disk full")
+
+    if fails == "the swap":
+        monkeypatch.setattr(Path, "rename", locked)
+    else:
+        monkeypatch.setattr(demo.shutil, "copytree", half_copy)
     with pytest.raises(demo.Failed) as caught:
         record(paid_job())
-    kept = recorded.with_name("recordings.new")
-    assert str(kept) in str(caught.value)
+    kept = Path(str(caught.value).split("are kept in ")[1])
     assert {path.stem for path in kept.iterdir()} == FULL_SET
     assert [path.name for path in recorded.iterdir()] == ["old.json"]
+    assert [path.name for path in recorded.parent.iterdir()] == ["recordings"]  # no half copy left behind
+    shutil.rmtree(kept)
+
+
+@pytest.mark.parametrize("terminal", [True, False])
+def test_serve_shows_the_page_before_the_agents_start(monkeypatch, capsys, terminal):
+    order = []
+
+    class Hub:
+        url, operator_password = "http://127.0.0.1:1234", "pw-for-test"
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+    def run(hub, mode):
+        order.append(("run", capsys.readouterr().out))
+        return {"stage": "paid"}
+
+    def stop(seconds):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(sys, "argv", ["demo.py", "--serve", "--mode", "recorded"])
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: terminal, raising=False)
+    monkeypatch.setattr("builtins.input", lambda prompt="": order.append(("enter", prompt)))
+    monkeypatch.setattr(demo, "DemoHub", Hub)
+    monkeypatch.setattr(demo, "run", run)
+    monkeypatch.setattr(demo, "recorded_model", lambda: "some-model")
+    monkeypatch.setattr(demo.time, "sleep", stop)
+    monkeypatch.setenv("AGENT_MODEL", "")  # main sets it; put back afterwards
+    assert demo.main() == 0
+    assert [step for step, _ in order] == (["enter", "run"] if terminal else ["run"])
+    before = order[-1][1]
+    assert Hub.url in before and "operator / pw-for-test" in before
+    assert Hub.url in capsys.readouterr().out  # repeated at the end
 
 
 def test_the_hub_gets_no_keys(monkeypatch):

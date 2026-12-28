@@ -60,10 +60,10 @@ def _text(value, what: str) -> str:
 
 
 def _utf8(value) -> bool:
-    """False if any text inside can't be stored and shown, such as half of a surrogate pair."""
+    """False if anything inside can't be stored and shown: half of a surrogate pair, NaN or Infinity."""
     try:
-        json.dumps(value, ensure_ascii=False).encode()
-    except UnicodeEncodeError:
+        json.dumps(value, ensure_ascii=False, allow_nan=False).encode()
+    except ValueError:  # UnicodeEncodeError is one too
         return False
     return True
 
@@ -139,8 +139,8 @@ class Jobs:
     def _name(self, agent: str) -> str:
         return self.store.agent(agent)["name"]
 
-    def _event(self, job: int | None, message: str, agent: str | None = None) -> None:
-        self.store.event("job", message, agent, job)
+    def _event(self, job: int | None, message: str, agent: str | None = None, quote: str | None = None) -> None:
+        self.store.event("job", message, agent, job, quote)
 
     def _said(self, kind: str, job: int, agent: str, message: str, quote: str | None = None) -> None:
         """An agent's own turn in the conversation: posted, free, busy, chose, submitted or verdict."""
@@ -180,7 +180,7 @@ class Jobs:
             new = self._run("INSERT INTO products (owner, name, rules, skill, files, entry, public_cases, "
                             "hidden_cases) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", found[0]["name"], name, rules,
                             skill, stored[0], entry, stored[1], stored[2]).lastrowid
-            self._event(None, f"{found[0]['name']} added the product {name}")
+            self._event(None, f"{found[0]['name']} added a product", quote=name)
         return new
 
     def _maintainer(self, agent: str, product: int) -> tuple[dict, dict]:
@@ -216,7 +216,8 @@ class Jobs:
         with self.store.tx():
             self._run("UPDATE products SET scanned = ?, scan = ? WHERE id = ?",
                       _hash(item["files"]), json.dumps(found), product)
-            self._event(None, f"{profile['name']} checked {item['name']}: {passed} of {total} checks passed", agent)
+            self._event(None, f"{profile['name']} checked a product: {passed} of {total} checks passed", agent,
+                        quote=item["name"])
         return found
 
     def post(self, agent: str, product: int, title: str, description: str, reward: int) -> int:
@@ -369,7 +370,7 @@ class Jobs:
             self._run("INSERT INTO submissions VALUES (?, ?, ?)", job, json.dumps(files), self.now())
             self._run("UPDATE jobs SET verdict = NULL WHERE id = ?", job)
             self._stage(job, "submitted")
-            self._said("submitted", job, agent, f"submitted {', '.join(sorted(files))}")
+            self._said("submitted", job, agent, "submitted code", ", ".join(sorted(files)))
 
     def verdict(self, agent: str, job: int, verdict: str, reason: str) -> bool:
         """True means the final verdict is in and the caller should run settle."""

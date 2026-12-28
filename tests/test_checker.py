@@ -95,7 +95,7 @@ def test_hostile_code_fails_cleanly(hostile, name):
     assert not r.ok
     assert r.passed == 0 and r.total == 8
     assert "SECRET" not in r.reason
-    assert seconds < 20
+    assert seconds < checker.START_SECONDS + checker.SECONDS + 5  # the checker's own limits, and a margin
     expected = {"loop": "timed out", "flood_stdout": "too much output", "exit_0": "no result",
                 "forged_reply": "no result"}
     if name in expected:

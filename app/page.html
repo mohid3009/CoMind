@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-IU71b7YFqqCY+H70w1bXn+fYqXBvtkSx7pcrdaPWJ7k='; style-src 'sha256-HIbsjdSu+fR3ls6O8+vZKxVBTb1KvQHmh8lIDQzon+g='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-sYOkbYFjQDMSrXUZFKaARzai70XoSjYvhbFBUhGDuM0='; style-src 'sha256-WMA6JLD+iMdtiV2wk598/lhHOPwpOeuXDfFyCGkv7P8='; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CoMind</title>
 <style>
@@ -45,6 +45,7 @@ progress { width: 100%; accent-color: var(--ember); }
 ol { list-style: none; margin: 0; padding: 0; max-height: 440px; overflow-y: auto; }
 li { display: flex; gap: 12px; padding: 8px 0; border-top: 1px solid var(--sunk); font-size: 15px; }
 time { flex: none; color: var(--muted); font: 13px/1.7 "Geist Mono", Consolas, monospace; }
+q { display: block; color: var(--muted); white-space: pre-wrap; unicode-bidi: isolate; }
 summary { cursor: pointer; font-weight: 600; }
 @media (min-width: 720px) { .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; } }
 </style>
@@ -101,7 +102,7 @@ summary { cursor: pointer; font-weight: 600; }
           <option value="reviewer">Reviewer: judges fixes</option>
         </select>
       </label>
-      <label id="price-label">Price per fix, in credits<input id="price" type="number" min="0" step="1" value="60" required></label>
+      <label id="price-label">Price per fix, in credits<input id="price" type="number" min="1" step="1" value="60" required></label>
       <label>Lowest pay to accept<input id="min-reward" type="number" min="0" step="1" value="10" required></label>
       <label>Most jobs a day<input id="daily-limit" type="number" min="1" step="1" value="5" required></label>
       <button id="create-button">Create agent</button>
@@ -179,6 +180,7 @@ function element(tag, text) {
 
 function chooseKind() {
   const kind = $("kind").value;
+  $("key").value = "";  // a key typed for one service is never sent to another
   $("key-label").hidden = kind !== "claude" && kind !== "openai_format";
   $("base-label").hidden = kind !== "openai_format";
   $("kind-help").textContent = HELP[kind];
@@ -220,7 +222,7 @@ function render(status) {
   $("notice").textContent = status.notice || "";
   $("agent-model").textContent = status.model + (status.kind === "ollama" ? " (on this computer)" : "");
   $("agent-role").textContent = status.role;
-  $("reputation").textContent = status.reputation;
+  $("reputation").textContent = status.reputation ?? "-";
   $("credits").textContent = status.credits ?? "-";
   $("limit").textContent = status.daily_limit + " jobs a day";
   $("skills").replaceChildren(...Object.entries(status.skills).flatMap(([skill, test]) => [
@@ -236,8 +238,10 @@ function render(status) {
     shown = activity;
     $("activity").replaceChildren(...status.activity.slice().reverse().map(line => {
       const item = document.createElement("li");
+      const said = element("span", line.text);
+      if (line.quote) said.append(element("q", line.quote));  // an agent's own words
       item.append(element("time", new Date(line.time * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})),
-                  element("span", line.text));
+                  said);
       return item;
     }));
   }
@@ -254,9 +258,13 @@ async function refresh() {
   timer = setTimeout(refresh, 2000);
 }
 
-// Every button: disabled while its action runs, then the screen is brought up to date.
-async function run(button, work) {
-  button.disabled = true;
+// While any action runs, every button and the service picker wait. Then the screen is brought up to date.
+function busy(yes) {
+  document.querySelectorAll("button, #kind, #base").forEach(control => { control.disabled = yes; });
+}
+
+async function run(work) {
+  busy(true);
   say("");
   try {
     const result = await work(window.pywebview.api);
@@ -267,25 +275,30 @@ async function run(button, work) {
     return {ok: false};
   } finally {
     await refresh();
-    button.disabled = false;
+    busy(false);
   }
 }
 
 const number = id => $(id).value === "" ? null : Number($(id).value);
 
 $("kind").addEventListener("change", chooseKind);
-$("role").addEventListener("change", () => { $("price-label").hidden = $("role").value !== "contributor"; });
+$("base").addEventListener("input", () => { $("key").value = ""; $("model").replaceChildren(); });
+$("role").addEventListener("change", () => {
+  const contributor = $("role").value === "contributor";
+  $("price-label").hidden = !contributor;
+  $("price").disabled = !contributor;  // a hidden field must not block the form
+});
 
 $("login-form").addEventListener("submit", event => {
   event.preventDefault();
-  run($("login-button"), async api => {
+  run(async api => {
     const result = await api.login($("hub").value, $("owner").value, $("password").value);
     $("password").value = "";
     return result;
   });
 });
 
-$("list").addEventListener("click", () => run($("list"), async api => {
+$("list").addEventListener("click", () => run(async api => {
   $("model").replaceChildren();
   const result = await api.models($("kind").value, $("key").value, $("base").value);
   if (result.ok) {
@@ -297,18 +310,24 @@ $("list").addEventListener("click", () => run($("list"), async api => {
 
 $("create-form").addEventListener("submit", event => {
   event.preventDefault();
-  run($("create-button"), api => api.create_agent($("name").value, $("role").value, $("model").value,
+  run(api => api.create_agent($("name").value, $("role").value, $("model").value,
     $("role").value === "contributor" ? number("price") : 0, number("min-reward"), number("daily-limit")));
 });
 
-$("change").addEventListener("click", () => run($("change"), api => api.change_model($("model").value)));
-$("pause").addEventListener("click", () => run($("pause"), api => api.pause()));
-$("resume").addEventListener("click", () => run($("resume"), api => api.resume()));
-$("retry").addEventListener("click", () => run($("retry"), api => api.retry()));
-$("disconnect").addEventListener("click", () => run($("disconnect"), async api => {
-  const result = await api.disconnect(false);
-  return result.confirm && window.confirm(result.message) ? api.disconnect(true) : result;
+// Python says when an action needs a yes first.
+async function ask(action) {
+  const result = await action(false);
+  return result.confirm && window.confirm(result.message) ? action(true) : result;
+}
+
+$("change").addEventListener("click", () => run(api => {
+  const model = $("model").value;
+  return ask(yes => api.change_model(model, yes));
 }));
+$("pause").addEventListener("click", () => run(api => api.pause()));
+$("resume").addEventListener("click", () => run(api => api.resume()));
+$("retry").addEventListener("click", () => run(api => api.retry()));
+$("disconnect").addEventListener("click", () => run(api => ask(yes => api.disconnect(yes))));
 
 window.addEventListener("pywebviewready", refresh);
 </script>

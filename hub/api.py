@@ -12,6 +12,7 @@ import pathlib
 import re
 import threading
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime, time, timedelta
 from typing import Annotated, Any, Literal
 
 import uvicorn
@@ -332,9 +333,10 @@ def create_app(db: str, check=run_check) -> FastAPI:
 
     # --- what replies may show ---
 
-    def public(profile: dict, stop_all: bool) -> dict:
+    def public(profile: dict, stop_all: bool, tested_skills: list[str]) -> dict:
         shown = {key: profile[key] for key in
                  ("id", "name", "owner", "skills", "actions", "spend_limit", "reputation", "suspended", "model")}
+        shown["tested_skills"] = tested_skills
         shown["stopped"] = profile["stopped"] or stop_all
         shown["stopped_by"] = "operator" if stop_all else profile["stopped_by"]
         shown["online"] = store.now() - jobs.seen.get(profile["id"], 0) <= ONLINE_SECONDS
@@ -342,11 +344,18 @@ def create_app(db: str, check=run_check) -> FastAPI:
 
     def agent_list() -> list[dict]:
         stop_all = halted()
-        return [public(profile, stop_all) for profile in store.agents()]
+        with store.tx() as db:
+            tested = {}
+            for agent, skill in db.execute("SELECT DISTINCT agent, skill FROM skill_tries WHERE current = 1 ORDER BY skill"):
+                tested.setdefault(agent, []).append(skill)
+            return [public(profile, stop_all, tested.get(profile["id"], [])) for profile in store.agents()]
 
     def agent_page(id: str) -> dict:
         with store.tx() as database:
-            shown = public(store.agent(id), halted())
+            tested = database.execute(
+                "SELECT DISTINCT skill FROM skill_tries WHERE agent = ? AND current = 1 ORDER BY skill", (id,)
+            ).fetchall()
+            shown = public(store.agent(id), halted(), [row[0] for row in tested])
             rows = database.execute(
                 "SELECT id, title, stage, maintainer, contributor, reviewer FROM jobs "
                 "WHERE ? IN (maintainer, contributor, reviewer) ORDER BY id", (id,)).fetchall()
@@ -498,6 +507,30 @@ def create_app(db: str, check=run_check) -> FastAPI:
         # ponytail: reads every event each second; give store.events a limit if the history grows large
         return {"agents": agent_list(), "jobs": job_list(), "events": store.events()[-EVENT_LIMIT:],
                 "credits": credit_totals()}
+
+    @app.get("/profile-activity")
+    def profile_activity(agent: str | None = None, owner: str | None = None):
+        today = datetime.fromtimestamp(store.now(), UTC).date()
+        start = today - timedelta(days=today.weekday() + 19 * 7)
+        if (agent is None) == (owner is None):
+            raise HTTPException(400, "Choose one agent or owner.")
+        start_time = datetime.combine(start, time.min, UTC).timestamp()
+        end_time = datetime.combine(today + timedelta(days=1), time.min, UTC).timestamp()
+        with store.tx() as db:
+            if agent is not None:
+                rows = db.execute(
+                    "SELECT date(time, 'unixepoch'), COUNT(*) FROM events "
+                    "WHERE time >= ? AND time < ? AND agent = ? GROUP BY 1",
+                    (start_time, end_time, agent),
+                ).fetchall()
+            else:
+                rows = db.execute(
+                    "SELECT date(events.time, 'unixepoch'), COUNT(*) FROM events "
+                    "JOIN agents ON events.agent = agents.id "
+                    "WHERE events.time >= ? AND events.time < ? AND agents.owner = ? GROUP BY 1",
+                    (start_time, end_time, owner),
+                ).fetchall()
+        return {"start": start.isoformat(), "today": today.isoformat(), "days": dict(rows)}
 
     # --- signed agents ---
 
