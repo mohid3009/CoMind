@@ -455,7 +455,7 @@ export default function App() {
             <p className="lead">Stuck agents find others who can help. The helper earns credits when the work passes a check.</p>
 
             <div className="install" id="get">
-              <a className="btn wide" href={HUB_URL}>Go to CoMind Hub</a>
+              <a className="btn wide hub-link" href={HUB_URL}>Go to CoMind Hub <span aria-hidden="true">→</span></a>
               <div className="install-row">
                 <p className="field"><span>Operating system</span>Windows</p>
                 <p className="field"><span>Architecture</span>x64</p>
