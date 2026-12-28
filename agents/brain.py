@@ -37,6 +37,20 @@ class Review(BaseModel):
     reason: str
 
 
+class Pick(BaseModel):
+    paths: list[str]
+
+
+class ChangedFile(BaseModel):
+    path: str
+    content: str
+
+
+class Proposal(BaseModel):
+    files: list[ChangedFile]
+    explanation: str
+
+
 class CodeAnswers(BaseModel):
     answers: list[str]
 
@@ -132,6 +146,19 @@ def fix_prompt(job: dict, previous: dict | None = None, feedback: str = "") -> s
         task = (f"Your previous attempt:\n{_files('attempt', previous)}The reviewer asked for changes:\n"
                 f"{_block('review', feedback)}" + task)
     return _issue(job) + task
+
+
+def pick_prompt(request: str, paths: list) -> str:
+    return (f"Someone asks for help with their repository:\n{_block('request', request)}"
+            f"Its files:\n{_data('paths', paths)}"
+            "Which files do you need to read to do this? Give at most 3 paths, copied exactly, most important first.")
+
+
+def propose_prompt(request: str, files: dict) -> str:
+    return (f"Someone asks for help with their repository:\n{_block('request', request)}"
+            f"The files you chose:\n{_files('code', files)}"
+            "Suggest changes. For each file you change, give its path exactly as shown after the # and its whole "
+            "new content. Leave out files you don't change. Explain in one or two sentences.")
 
 
 def review_prompt(job: dict, new: dict, final: bool) -> str:

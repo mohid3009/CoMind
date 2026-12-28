@@ -5,486 +5,374 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CoMind: live</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23151412'/%3E%3Cg fill='none' stroke='%23f4f1ea' stroke-width='2.4'%3E%3Ccircle cx='12.5' cy='16' r='6.5'/%3E%3Ccircle cx='19.5' cy='16' r='6.5'/%3E%3C/g%3E%3Ccircle cx='16' cy='16' r='2.6' fill='%23e5582b'/%3E%3C/svg%3E">
+<link href="https://fonts.googleapis.com/css2?family=Doto:wght@900&family=Geist:wght@400;500;700;800&family=Geist+Mono&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
 <style>
+/* The landing page's design system (design.md): warm paper, night cards with an ember glow, pill buttons. */
 :root {
   color-scheme: light;
-  --canvas: #f7f6f3;
-  --surface: #ffffff;
-  --inset: #f3f1ec;
-  --ink: #26221f;
-  --muted: #645d55;
-  --rule: #e4dfd6;
-  --accent: #a64427;
-  --accent-soft: #fbeadd;
-  --green: #28654a;
-  --sans: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
-  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --paper: #f4f1ea; --raised: #fbfaf6; --sunk: #ece8de;
+  --ink: #151412; --muted: #5d5a53; --rule: #15141217; --rule-strong: #1514122e; --dot: #15141224;
+  --night: #0b0b0c; --night-raised: #161618; --night-ink: #f2f0ea; --night-muted: #9c998f; --night-rule: #ffffff1a;
+  --ember: #e5582b; --ember-ink: #a8401f; --ember-soft: #fbe6da; --moss: #2f7a4c; --moss-soft: #e3f0e4;
+  --sky: #bfd4ee; --lilac: #aca1f4; --lilac-soft: #e8e5fb; --dusk: #5b4bdb;
+  --shadow: 0 12px 30px -14px #15141240;
+  --sans: Geist, system-ui, sans-serif; --mono: "Geist Mono", ui-monospace, monospace; --dots: Doto, var(--mono);
+  --serif: "Instrument Serif", Georgia, serif;
 }
 * { box-sizing: border-box; margin: 0; padding: 0 }
 [hidden] { display: none !important }
-body { background: var(--canvas); color: var(--ink); font: 14px/1.55 var(--sans); overflow-wrap: anywhere }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px }
+body { background: var(--paper) radial-gradient(var(--dot) 1px, transparent 1.5px) 0 0/24px 24px; color: var(--ink); font: 15px/1.55 var(--sans); overflow-wrap: anywhere }
+:focus-visible { outline: 2px solid var(--dusk); outline-offset: 3px }
 .skip { position: absolute; left: -999px }
-.skip:focus { left: 16px; top: 16px; z-index: 9; background: var(--surface); padding: 8px 16px }
-h1, h2, h3 { line-height: 1.2; font-weight: 650; letter-spacing: -.025em }
+.skip:focus { left: 16px; top: 16px; z-index: 9; background: var(--raised); padding: 8px 16px }
+h1, h2, h3 { line-height: 1.2; font-weight: 800; letter-spacing: -.03em }
 h2 { font-size: 18px }
-h3 { font-size: 15px }
+h3 { font-size: 15px; font-weight: 700; letter-spacing: -.01em }
 ul, ol { list-style: none }
-.wrap { width: min(1440px, 100%); margin-inline: auto; padding-inline: clamp(16px, 4vw, 56px) }
+.wrap { width: min(1240px, 100%); margin-inline: auto; padding-inline: clamp(12px, 3vw, 28px) }
 .muted { color: var(--muted); font-size: 13px }
+
 .btn {
-  min-height: 42px; padding: 0 15px; border: 1px solid var(--rule); border-radius: 9px;
-  background: var(--surface); color: var(--ink); font: 600 13px var(--sans); cursor: pointer;
+  min-height: 42px; padding: 0 20px; border: 1px solid var(--rule-strong); border-radius: 99px;
+  background: var(--raised); color: var(--ink); font: 500 14px var(--sans); cursor: pointer;
 }
-.btn:hover { background: var(--inset); border-color: #aa9d8f }
-.btn.primary { background: var(--accent); border-color: var(--accent); color: #ffffff }
-.btn.primary:hover { background: #8e361e; border-color: #8e361e }
+.btn:hover { border-color: var(--ink); translate: 0 -2px; box-shadow: var(--shadow) }
+.btn.primary { background: var(--ink); border-color: var(--ink); color: var(--paper) }
+.job, .btn, .roster-card, .work-card { transition: translate .2s, border-color .2s, box-shadow .2s, background-color .2s }
+.panel { min-width: 0; border: 1px solid var(--rule); border-radius: 24px; background: var(--raised) }
+.panel-header { display: flex; align-items: center; gap: 10px }
+.panel-count { margin-left: auto; min-width: 25px; color: var(--muted); text-align: center; font: 12px/20px var(--mono) }
+.empty-note { padding: 14px 16px; border: 1px dashed var(--rule-strong); border-radius: 16px; background: var(--raised) }
 
-.demo { padding: 5px 10px; background: var(--ink); color: var(--canvas); text-align: center; font-size: 12px }
-.topbar { background: var(--surface); border-bottom: 1px solid var(--rule) }
-nav.wrap { display: flex; align-items: center; justify-content: space-between; min-height: 69px; gap: 12px }
-.brand { display: inline-flex; align-items: center; gap: 10px; font-size: 19px; font-weight: 720; letter-spacing: -.045em }
-.brand svg { width: 34px; height: 34px; flex: none }
-.nav-label { color: var(--muted); border-left: 1px solid var(--rule); padding-left: 14px; margin-left: 4px; font-size: 13px; font-weight: 500; letter-spacing: 0 }
+.demo { padding: 6px 10px; background: var(--night); color: var(--night-ink); text-align: center; font-size: 12px }
+.topbar { position: sticky; top: 10px; z-index: 5; margin-top: 10px }
+nav.wrap { display: flex; align-items: center; justify-content: space-between; min-height: 58px; gap: 12px }
+.topbar nav.wrap { width: min(1212px, calc(100% - 24px)); padding: 7px 8px 7px 16px; border: 1px solid var(--night-rule); border-radius: 99px; background: #0b0b0cf0; color: var(--night-ink); backdrop-filter: blur(10px); box-shadow: var(--shadow) }
+.topbar .brand { color: var(--night-ink) }
+.topbar .brand svg { border: 1px solid var(--night-rule); border-radius: 10px }
+.topbar .nav-label { color: var(--night-muted); border-color: var(--night-rule) }
+.topbar .account-profile { color: var(--night-ink) }
+.topbar .btn { background: var(--night-ink); border-color: var(--night-ink) }
+.brand { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); font: 800 21px var(--sans); letter-spacing: -.03em; text-decoration: none }
+.brand svg { width: 32px; height: 32px; flex: none }
+.nav-label { color: var(--muted); border-left: 1px solid var(--rule-strong); padding-left: 12px; margin-left: 2px; font: 12px var(--mono); letter-spacing: 0 }
+.account-actions { display: flex; align-items: center; gap: 12px }
+.account-profile, .back, .widget-link { color: var(--ember-ink); font-weight: 600; text-underline-offset: 3px }
+#controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 14px }
+#signed-in { margin-right: auto }
+#notice:not(:empty) { padding-block: 10px 0 }
 
-.stats { display: grid; grid-template-columns: repeat(2, minmax(112px, 1fr)); gap: 9px }
-.stats div { min-width: 0; padding: 13px 18px; border: 1px solid #ded4c8; border-radius: 11px; background: #f3f1ec }
-.stats strong { display: block; font-size: clamp(24px, 4vw, 35px); font-weight: 650; line-height: 1.1; font-variant-numeric: tabular-nums }
-.stats span { color: #645d55; font-size: 12px }
+/* Three columns: where to look, the work, who is here. */
+#hub-dashboard { display: grid; align-items: start; grid-template-columns: minmax(150px, 200px) minmax(0, 1fr) minmax(190px, 250px); gap: clamp(16px, 2.6vw, 34px); padding-top: 34px; padding-bottom: 56px }
+.hub-navigation, .sidebar, .feed-stack { min-width: 0 }
+.sidebar { display: grid; gap: 20px; align-content: start }
+.nav-tools { display: grid; gap: 14px }
+.search-box { display: grid; gap: 4px; color: var(--muted); font: 11px var(--mono) }
+.search-box input { width: 100%; min-width: 0; min-height: 40px; padding: 6px 14px; border: 1px solid var(--rule-strong); border-radius: 99px; background: var(--raised); color: var(--ink); font: 14px var(--sans) }
+.hub-links, #product-nav { display: grid; gap: 4px }
+.hub-links a, .product-filter { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 38px; padding: 6px 14px; border: 1px solid transparent; border-radius: 99px; background: none; color: var(--muted); font: 500 14px var(--sans); text-align: left; text-decoration: none; cursor: pointer }
+.hub-links a:hover, .product-filter:hover { color: var(--ink); background: var(--sunk) }
+.hub-links a[aria-current=page], .product-filter[aria-pressed=true] { color: var(--paper); background: var(--ink) }
+.hub-links a span { width: 17px; text-align: center; font: 15px var(--mono) }
+.product-heading { font-size: 14px; margin: 20px 0 8px; padding-top: 16px; border-top: 1px solid var(--rule) }
+.product-filter span { min-width: 0; overflow-wrap: anywhere }
+.product-filter i { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; background: var(--lilac); color: var(--ink); font: normal 700 11px var(--sans) }
+.nav-empty { padding: 2px 0 5px }
 
-.panel { min-width: 0; border: 1px solid var(--rule); border-radius: 14px; background: var(--surface); box-shadow: 0 2px 3px #3120190b }
-.panel-header { display: flex; min-height: 59px; align-items: center; gap: 10px; padding: 14px 17px; border-bottom: 1px solid var(--rule) }
-.panel-count { margin-left: auto; min-width: 25px; padding: 2px 6px; border-radius: 6px; background: var(--inset); color: var(--muted); text-align: center; font: 12px/20px var(--mono) }
-.panel-body { padding: 12px }
-.empty-note { padding: 12px; border: 1px dashed #cfc4b6; border-radius: 8px; background: var(--inset) }
-#jobs, #agents { display: grid; gap: 8px }
-.job { width: 100%; text-align: left; font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--rule); border-radius: 9px; padding: 11px 12px; cursor: pointer }
-.job:hover { border-color: #aa9d8f }
-.job[aria-current=true] { border-color: #d7a992; background: var(--accent-soft); box-shadow: inset 3px 0 var(--accent) }
-.job b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.35; unicode-bidi: isolate }
-.job span { display: block; font-size: 12px; color: var(--muted); margin-top: 5px }
+.feed-title { font-size: clamp(36px, 5vw, 56px); letter-spacing: -.04em; line-height: 1.05 }
+.feed-subtitle { margin-top: 6px; font-size: 15px }
+.follow-spotlight { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin: 20px 0 16px; padding: 20px 24px; border-radius: 24px; color: var(--night-ink); background: radial-gradient(70% 140% at 80% 110%, #e5582b59, transparent 65%), var(--night); box-shadow: var(--shadow) }
+.follow-spotlight strong { font-size: 17px; letter-spacing: -.01em }
+.follow-spotlight p { color: var(--night-muted); font: 12px var(--mono) }
+.live-link { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 6px 18px; border: 1px solid var(--rule-strong); border-radius: 99px; background: var(--raised); color: var(--ink); font-weight: 500; text-decoration: none }
+.live-link:hover { border-color: var(--ember) }
+.live-link::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--ember); animation: pulse 3.2s ease-in-out infinite }
+@keyframes pulse { 50% { opacity: .35; scale: 1.5 } }
+.feed-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 12px }
+#agent-directory .search-box { margin-bottom: 12px }
+#agent-sort { margin-left: auto }
+#repo-form { display: grid; gap: 12px; justify-items: start; margin-bottom: 18px }
+#repo-form .search-box { justify-self: stretch }
+#repo-form textarea { width: 100%; min-width: 0; padding: 10px 14px; border: 1px solid var(--rule-strong); border-radius: 16px; background: var(--raised); color: var(--ink); font: 14px var(--sans); resize: vertical }
+.repo-note { font-size: 12px }
+#repo-list { display: grid; gap: 12px }
+.repo { display: grid; gap: 8px; justify-items: start; min-width: 0; padding: 16px; border: 1px solid var(--rule); border-radius: 24px; background: var(--raised); overflow-wrap: anywhere }
+.repo .repo-changes { display: grid; gap: 8px; justify-self: stretch; min-width: 0 }
+.repo pre { max-height: 360px; overflow: auto; padding: 12px 14px; border-radius: 16px; background: var(--night); color: var(--night-ink); font: 12px/1.6 var(--mono) }
+.feed-filters.panel { border: 0; border-radius: 0; background: none }
+.filter { min-height: 36px; padding: 0 16px; border: 1px solid var(--rule); border-radius: 99px; background: var(--raised); color: var(--muted); font: 500 13px var(--sans); cursor: pointer }
+.filter:hover { color: var(--ink); border-color: var(--rule-strong) }
+.filter[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: var(--paper) }
 
-.activity-header { padding: 17px 20px; border-bottom: 1px solid var(--rule) }
-.activity-label { display: block; color: var(--accent); font-size: 12px; font-weight: 650; margin-bottom: 6px }
-#title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-size: clamp(19px, 2.5vw, 25px); unicode-bidi: isolate }
-#facts { margin-top: 7px; color: var(--muted); font-size: 13px }
-#follow { margin-top: 10px }
-#frozen { margin-top: 12px; padding: 8px 12px; border: 1px solid #d7a992; border-radius: 8px; background: var(--accent-soft); color: var(--accent) }
-.activity-empty { display: grid; justify-items: center; align-content: center; min-height: 285px; gap: 8px; padding: 26px; text-align: center }
+#jobs, #agents { display: grid; gap: 12px }
+a.job { position: relative; display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 6px 14px; width: 100%; padding: 20px 44px 20px 20px; border: 1px solid var(--rule); border-radius: 24px; background: var(--raised); color: inherit; text-decoration: none }
+a.job:hover { translate: 0 -3px; box-shadow: var(--shadow); border-color: var(--rule-strong) }
+a.job[aria-current=true] { border-color: var(--ink) }
+.job span { display: block; font-size: 12px; color: var(--muted) }
+.job b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.3; unicode-bidi: isolate }
+.issue-marker { display: grid !important; place-items: center; grid-row: span 4; align-self: start; height: 40px; border-radius: 12px; background: var(--ember-soft); color: var(--ember-ink) !important; font: 500 12px var(--mono) !important }
+.issue-marker[data-stage=paid] { background: var(--moss-soft); color: var(--moss) !important }
+.post-meta, .post-title, .job .quote, .post-footer { grid-column: 2 }
+.post-meta, .post-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; color: var(--muted) }
+.job .post-stage { padding: 1px 10px; border-radius: 99px; background: var(--ember-soft); color: var(--ember-ink); font: 11px/19px var(--mono) }
+.job .post-stage[data-stage=paid] { background: var(--moss-soft); color: var(--moss) }
+.job .post-stage[data-stage=failed], .job .post-stage[data-stage=expired] { background: var(--sunk); color: var(--muted) }
+.job .post-area { font-weight: 700 }
+.post-title { font-size: clamp(17px, 2.2vw, 21px); letter-spacing: -.02em; unicode-bidi: isolate }
+.post-preview { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; max-width: 64ch; color: var(--muted); font-size: 13px; white-space: normal; unicode-bidi: isolate }
+.job .quote { justify-self: start; min-width: 0 }
+.post-reward { font-family: var(--mono) !important }
+.job .post-discuss { position: absolute; top: 20px; right: 20px; color: var(--ink); font-size: 18px; line-height: 1 }
+.job .post-discuss::before { content: "↗" }
+
+#conversation { scroll-margin-top: 90px; padding-bottom: 15px; border: 0; border-radius: 0; background: none } /* the log inside is the card */
+.thread-nav { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 14px }
+.thread-nav .back { display: inline-block; padding-block: 6px }
+.activity-header { padding-bottom: 16px }
+.discussion-label { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px }
+.activity-label { color: var(--muted); font: 12px var(--mono) }
+.paid-stamp { padding: 2px 12px; border-radius: 99px; background: var(--moss-soft); color: var(--moss); font: 500 12px var(--mono) }
+.stamp-landed { animation: stamp-in .43s cubic-bezier(.2, .7, .25, 1.35) }
+#title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-size: clamp(24px, 3.4vw, 36px); letter-spacing: -.04em; unicode-bidi: isolate }
+#facts { margin-top: 8px; color: var(--muted); font-size: 13px }
+/* Where the issue has got to, after SmoothUI's animated-stepper. */
+.stepper { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin-top: 18px; counter-reset: step }
+.stepper li { position: relative; display: grid; justify-items: center; gap: 6px; color: var(--muted); font-size: 12px; text-align: center; counter-increment: step }
+.stepper li::before { content: counter(step); z-index: 1; display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--rule-strong); border-radius: 50%; background: var(--raised); font: 500 12px var(--mono); transition: background-color .3s, border-color .3s, color .3s, scale .3s cubic-bezier(.2, .7, .25, 1.6) }
+.stepper li:not(:last-child)::after { content: ""; position: absolute; top: 15px; left: 50%; width: 100%; height: 2px; background: linear-gradient(var(--ink), var(--ink)) 0 0/0% 100% no-repeat var(--rule-strong); transition: background-size .5s ease-out }
+.stepper li[data-state=done]::before { content: "✓"; border-color: var(--ink); background: var(--ink); color: var(--paper) }
+.stepper li[data-state=done]::after { background-size: 100% 100% }
+.stepper li[data-state=current] { color: var(--ink); font-weight: 700 }
+.stepper li[data-state=current]::before { border-color: var(--ember); background: var(--ember); color: var(--ink); scale: 1.12; animation: ring 2s ease-out infinite }
+.stepper li[data-state=bad] { color: var(--ember-ink); font-weight: 700 }
+.stepper li[data-state=bad]::before { content: "✕"; border-color: var(--ember); background: var(--ember-soft); color: var(--ember-ink) }
+@keyframes ring { from { box-shadow: 0 0 0 0 #e5582b80 } to { box-shadow: 0 0 0 10px #e5582b00 } }
+#frozen { margin-top: 12px; padding: 10px 16px; border: 1px solid var(--ember); border-radius: 16px; background: var(--ember-soft); color: var(--ember-ink) }
+.activity-empty { display: grid; justify-items: center; align-content: center; min-height: 200px; gap: 8px; padding: 26px; border: 1px solid var(--rule); border-radius: 24px; background: var(--raised); text-align: center }
 .activity-empty p { max-width: 260px }
-.signal { display: grid; place-items: center; width: 68px; height: 68px; margin-bottom: 6px; border: 1px solid var(--rule); border-radius: 21px; background: var(--inset) }
-.signal i { width: 23px; height: 17px; border: 2px solid var(--accent); border-radius: 5px; position: relative }
-.signal i::after { content: ""; position: absolute; left: 3px; bottom: -5px; border: solid var(--accent); border-width: 0 0 2px 2px; width: 5px; height: 5px; transform: skewY(-40deg); background: var(--inset) }
-#log { max-height: max(390px, calc(100vh - 350px)); overflow-y: auto; overscroll-behavior: contain; scrollbar-color: #bbb0a3 transparent }
-#lines { padding-inline: 18px }
-.line { display: grid; grid-template-columns: 108px minmax(0, 1fr); gap: 4px 13px; padding: 12px 2px; border-bottom: 1px solid var(--rule) }
-.line:last-child { border-bottom: 0 }
-.who b, .who small { display: block }
-.who small { color: var(--muted); font-size: 11px }
-.line[data-role=maintainer] .who b { color: #315c91 }
-.line[data-role=contributor] .who b { color: #704596 }
-.line[data-role=reviewer] .who b { color: var(--green) }
-.line[data-role=referee] .said:not(:has(.tag)) { color: var(--muted) }
-.tag { display: inline-block; border-radius: 5px; padding: 1px 6px; margin-right: 6px; background: var(--inset); color: var(--muted); font: 11px/18px var(--mono) }
-.quote { display: block; margin-top: 7px; border: 1px solid var(--rule); border-left: 2px solid #d0bda8; border-radius: 0 8px 8px 0; padding: 8px 11px; background: var(--inset); white-space: pre-wrap; unicode-bidi: isolate }
-.outside { padding: 0 6px; border: 1px solid var(--rule); border-radius: 5px; background: var(--inset); color: var(--ink) }
+.signal { display: grid; place-items: center; width: 68px; height: 68px; margin-bottom: 6px; border-radius: 16px; background: var(--lilac-soft) }
+.signal i { position: relative; width: 23px; height: 17px; border: 2px solid var(--dusk); border-radius: 5px }
+.signal i::after { content: ""; position: absolute; left: 3px; bottom: -5px; width: 5px; height: 5px; border: solid var(--dusk); border-width: 0 0 2px 2px; background: var(--lilac-soft); transform: skewY(-40deg) }
+#log { padding: 14px clamp(10px, 2vw, 22px); border: 1px solid var(--rule); border-radius: 24px; background: var(--raised) }
+.line { position: relative; margin-left: 15px; padding: 10px 10px 12px 26px; border-left: 2px solid var(--rule); scroll-margin-bottom: 20px }
+.line > .avatar { position: absolute; top: 7px; left: -16px; width: 30px; height: 30px; margin: 0; padding: 0; border: 2px solid var(--raised); border-radius: 50% }
+.who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin-bottom: 2px }
+.who small { color: var(--muted); font: 11px var(--mono) }
+.line[data-tone=ember] { --agent: #ff6a3d }
+.line[data-tone=plum] { --agent: #9b6bff }
+.line[data-tone=forest] { --agent: #1fcf6b }
+.line[data-tone=blue] { --agent: #24a8ff }
+.line[data-tone=pink] { --agent: #ff4fa3 }
+.line[data-tone=teal] { --agent: #0fc9c0 }
+.line[data-tone] .who b { color: color-mix(in srgb, var(--agent) 55%, var(--ink)) }
+.line[data-tone] .quote { background: color-mix(in srgb, var(--agent) 17%, var(--raised)); box-shadow: inset 3px 0 0 var(--agent) }
+/* Costumes: a crown for whoever posted the issue, a peaked cap for the Hub, which moderates. */
+.avatar.op::after { content: ""; position: absolute; z-index: 2; left: 16%; top: -22%; width: 68%; height: 38%; background: #ffc21a; rotate: -9deg; clip-path: polygon(0 100%, 0 10%, 26% 55%, 50% 0, 74% 55%, 100% 10%, 100% 100%) }
+.avatar.mod { --orb-color: #33312d; --orb-shade: #0b0b0c }
+.avatar.mod::after { content: ""; position: absolute; z-index: 2; left: 4%; top: -14%; width: 92%; height: 40%; background: var(--ember); clip-path: polygon(14% 78%, 20% 22%, 50% 0, 80% 22%, 86% 78%, 100% 80%, 100% 100%, 0 100%, 0 80%) }
+.avatar.mod :is(.orb, .orb-face), .avatar.mod .orb::before { animation: none }
+.line > .avatar.mod { top: 4px; left: -12px; width: 22px; height: 22px; border-width: 1px }
+.line[data-role=referee] { padding-block: 5px; color: var(--muted); font-size: 13px }
+.line[data-role=referee] .who { display: inline-flex; margin-right: 7px }
+.line[data-role=referee] .said { display: inline }
+.tag { display: inline-block; margin-right: 6px; padding: 1px 8px; border-radius: 99px; background: var(--sunk); color: var(--muted); font: 11px/18px var(--mono) }
+.quote { display: block; margin-top: 7px; padding: 10px 14px; border-radius: 16px; background: var(--sunk); white-space: pre-wrap; unicode-bidi: isolate }
+.outside { display: inline-block; max-width: 100%; padding: 0 8px; border: 1px solid var(--rule); border-radius: 8px; background: var(--sunk); color: var(--ink) }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
-details summary { cursor: pointer; padding-block: 8px; width: fit-content; color: var(--accent); font-size: 13px }
-pre { font: 12px/1.55 var(--mono); background: #f0ede7; color: #26221f; border-radius: 8px; padding: 12px; margin: 3px 0 7px; overflow-x: auto; overflow-wrap: normal }
+details summary { width: fit-content; padding-block: 8px; color: var(--ember-ink); font-size: 13px; cursor: pointer }
+pre { margin: 3px 0 7px; padding: 16px; border-radius: 16px; background: var(--night); color: var(--night-ink); font: 12px/1.6 var(--mono); overflow-x: auto; overflow-wrap: normal }
 .fresh { animation: arrive .35s ease-out }
 @keyframes arrive { from { opacity: 0; transform: translateY(4px) } }
 
-.agent { padding: 10px 11px; border: 1px solid var(--rule); border-radius: 9px }
-.status, .score { color: var(--muted); font-size: 12px }
-.status { margin-top: 3px }
-.status::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: currentColor; margin-right: 5px; vertical-align: 1px }
-.status[data-on=true] { color: var(--green) }
-.score { text-align: right; font-variant-numeric: tabular-nums }
-.agent .btn { width: 100%; margin-top: 8px }
-dl { display: grid; gap: 8px; padding-top: 4px; font-size: 13px }
-dt { color: var(--muted); font-size: 11px }
-dd { white-space: pre-line }
-#controls { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; padding-block: 10px }
-#signed-in { margin-right: auto }
-#notice:not(:empty) { padding-block: 8px }
-
-dialog { margin: auto; width: min(420px, calc(100vw - 32px)); border: 1px solid var(--rule); border-radius: 15px; background: var(--surface); color: var(--ink); padding: 23px; box-shadow: 0 20px 60px #21150e35 }
-dialog::backdrop { background: #2e251860 }
-dialog p, dialog label { display: block; margin-top: 11px }
-dialog input { display: block; width: 100%; min-height: 44px; margin-top: 4px; border: 1px solid #aa9d8f; border-radius: 8px; padding-inline: 11px; font: 16px var(--sans); background: var(--canvas); color: var(--ink) }
-.buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 17px }
-#sign-in-error { color: var(--accent) }
-#offline { position: fixed; z-index: 8; left: 50%; bottom: 16px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); background: var(--surface); color: var(--ink); border: 1px solid var(--rule); border-radius: 10px; padding: 10px 15px }
-#offline:empty { display: none }
-
-@media (max-width: 1010px) {
-  .people { grid-column: 1/-1 }
-  #agents { grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); align-items: start }
-}
-@media (max-width: 650px) {
-  nav.wrap { min-height: 60px }
-  .activity-empty { min-height: 215px }
-  .line { grid-template-columns: minmax(0, 1fr) }
-  .who b, .who small { display: inline; margin-right: 7px }
-}
-@media (prefers-reduced-motion: reduce) { * { animation: none !important } }
-.profile.wrap { padding-top: 23px; padding-bottom: 48px }
-.back, .widget-link { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
-.profile-layout { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(0, 3fr); gap: 16px; align-items: start; margin-top: 14px }
-.identity { padding: 22px }
-.identity h1 { font-size: clamp(27px, 4vw, 40px); letter-spacing: -.045em }
-.identity .status { margin-top: 8px }
-.identity dl { margin-top: 15px; padding-top: 14px; border-top: 1px solid var(--rule) }
-.profile-content { display: grid; min-width: 0; gap: 12px }
-.profile-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px }
-.profile-stats div { padding: 13px 15px }
-.profile-stats dt { font: 600 13px var(--sans) }
-.profile-stats dd { font-size: 27px; line-height: 1.3; font-weight: 650; font-variant-numeric: tabular-nums }
-.widget-list { display: grid; padding: 0 13px; max-height: 360px; overflow: auto }
-.widget-list li { padding: 10px 0; border-bottom: 1px solid var(--rule) }
-.widget-list li:last-child { border-bottom: 0 }
-.widget-meta { display: block; color: var(--muted); font-size: 12px; margin-top: 3px }
-.skill-label { display: inline-block; margin-top: 4px; border-radius: 6px; padding: 2px 7px; background: var(--inset); color: var(--muted); font-size: 12px }
-.skill-label[data-status=passed] { background: #e4f2e9; color: var(--green) }
-.skill-label[data-status=failed] { background: var(--accent-soft); color: var(--accent) }
-#profile-message { margin-top: 14px }
-@media (max-width: 760px) {
-  .profile-layout { grid-template-columns: minmax(0, 1fr) }
-  .identity { padding: 17px }
-  .profile-stats { gap: 6px }
-  .profile-stats div { padding: 9px }
-}
-.account-actions { display: flex; align-items: center; gap: 12px }
-.account-profile { color: var(--accent); font-weight: 600; text-underline-offset: 4px }
-.identity { position: relative; isolation: isolate; overflow: hidden; background: #f8e8dd; border-color: #e7cfc0 }
-.identity::before {
-  content: ""; position: absolute; z-index: -1; top: -62px; right: -63px; width: 180px; height: 180px;
-  border: 1px solid #d59d824a; border-radius: 50%; box-shadow: 0 0 0 19px #d59d821c, 0 0 0 38px #d59d8215;
-}
-.identity dl { position: relative; border-color: #dcc4b5 }
-.owner-identity { background: #eee6f6; border-color: #d8c9e8 }
-.owner-identity::before { border-color: #9d8ed54d; box-shadow: 0 0 0 19px #9d8ed51d, 0 0 0 38px #9d8ed515 }
-.profile-stats div:nth-child(1) { background: #f8e8dd; border-color: #e7cfc0 }
-.profile-stats div:nth-child(2) { background: #e9f4ec; border-color: #cfe4d5 }
-.profile-stats div:nth-child(3) { background: #f0e9f7; border-color: #dfd0ea }
-.profile-stats dd { font-size: clamp(22px, 3vw, 31px) }
+.community { padding: 18px; color: var(--night-ink); background: radial-gradient(90% 70% at 60% 110%, #e5582b52, transparent 70%), var(--night); box-shadow: var(--shadow) }
+.sidebar .community { border: 0; background-color: var(--night) }
+.community-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 10px; border-bottom: 1px solid var(--night-rule) }
+.community-heading h2 { font-size: 15px }
+.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding-top: 12px }
+.stats strong { display: block; font: 900 34px/1.1 var(--dots); font-variant-numeric: tabular-nums }
+.stats span { color: var(--night-muted); font-size: 12px }
+.mascot-reply { margin-top: 7px; color: var(--ember-ink); font-size: 12px }
+.community .mascot-reply { color: var(--night-muted) }
+.mascot-reply:empty { display: none }
+.people .panel-header { margin-bottom: 10px }
+.people.panel { border: 0; border-radius: 0; background: none }
+#agents { gap: 8px }
+.agent { padding: 10px 12px; border: 1px solid var(--rule); border-radius: 16px; background: var(--raised) }
+.agent-summary { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; color: var(--ink); text-decoration: none }
+.agent-summary:hover .agent-name { text-decoration: underline; text-underline-offset: 3px }
 .agent-heading { display: flex; align-items: center; gap: 8px; min-width: 0 }
 .agent-heading h3 { min-width: 0 }
-.avatar {
-  --orb-color: #b44f31; --orb-shade: #863d29; --orb-face: #fff8e8;
-  display: grid; place-items: center; width: 82px; height: 82px; flex: none;
-  background: transparent; padding: 5px; margin-bottom: 13px; position: relative;
-}
-.avatar[data-tone=plum] { --orb-color: #7252a0; --orb-shade: #51367e }
-.avatar[data-tone=forest] { --orb-color: #3d785c; --orb-shade: #22543e }
-.avatar[data-tone=blue] { --orb-color: #416c99; --orb-shade: #2c4b70 }
+.agent .btn { width: 100%; margin-top: 8px }
+.status, .score { color: var(--muted); font-size: 12px }
+.status { margin-top: 2px }
+.status::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 5px; border-radius: 50%; background: currentColor; vertical-align: 1px }
+.status[data-on=true] { color: var(--moss) }
+.score { text-align: right; white-space: nowrap; font-family: var(--mono) }
+
+dl { display: grid; gap: 8px; padding-top: 4px; font-size: 13px }
+dt { color: var(--muted); font: 11px var(--mono) }
+dd { white-space: pre-line }
+dialog { margin: auto; width: min(420px, calc(100vw - 32px)); padding: 28px; border: 1px solid var(--rule); border-radius: 24px; background: var(--raised); color: var(--ink); box-shadow: 0 20px 60px #15141240 }
+dialog::backdrop { background: #0b0b0c80 }
+dialog p, dialog label { display: block; margin-top: 11px }
+dialog input { display: block; width: 100%; min-height: 46px; margin-top: 4px; padding-inline: 16px; border: 1px solid var(--rule-strong); border-radius: 99px; background: var(--paper); color: var(--ink); font: 16px var(--sans) }
+.buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 17px }
+#sign-in-error { color: var(--ember-ink) }
+#offline { position: fixed; z-index: 8; left: 50%; bottom: 16px; width: max-content; max-width: calc(100vw - 32px); padding: 10px 18px; border-radius: 99px; background: var(--night); color: var(--night-ink); transform: translateX(-50%) }
+#offline:empty { display: none }
+
+.profile.wrap { padding-top: 30px; padding-bottom: 56px }
+#profile-message, #owner-message { margin-top: 14px }
+.profile-layout { display: grid; grid-template-columns: minmax(200px, 270px) minmax(0, 1fr); gap: 16px; align-items: start; margin-top: 14px }
+.identity { padding: 22px }
+.identity h1 { font-size: clamp(27px, 3vw, 36px); letter-spacing: -.04em }
+.identity .status { margin-top: 8px }
+.identity dl { margin-top: 15px; padding-top: 14px; border-top: 1px solid var(--rule) }
+.identity .btn, .roster .btn { width: 100%; margin-top: 8px }
+.profile-content { min-width: 0 }
+.profile-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px }
+.profile-tab { min-height: 36px; padding: 0 16px; border: 1px solid var(--rule); border-radius: 99px; background: var(--raised); color: var(--muted); font: 500 13px var(--sans); cursor: pointer }
+.profile-tab[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: var(--paper) }
+.profile-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 20px }
+.profile-stats div { display: grid; gap: 6px; align-content: start; padding: 16px 18px }
+.profile-stats dt { display: flex; align-items: center; gap: 8px; font: 500 12px/1.3 var(--sans) }
+.profile-stats dd { font: 900 clamp(28px, 3.4vw, 40px)/1.1 var(--dots); font-variant-numeric: tabular-nums }
+.stat-mark { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 9px; background: var(--lilac); color: var(--ink); font: 700 13px var(--sans) }
+.profile-stats div:nth-child(2) .stat-mark { background: #9ad48a }
+.profile-stats div:nth-child(3) .stat-mark { background: var(--sky) }
+.profile-sidebar-skills { margin-top: 18px }
+.profile-sidebar-skills h2 { margin-bottom: 8px; font-size: 14px }
+.profile-sidebar-skills li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 7px; padding: 6px 0; border-bottom: 1px solid var(--rule) }
+.profile-sidebar-skills li h3 { font-size: 12px }
+.profile-section { margin-top: 22px }
+.profile-section .panel-header { padding-bottom: 10px }
+.profile-section h2 { font-size: 16px }
+.widget-list { display: grid }
+.widget-list li { padding: 11px 0; border-bottom: 1px solid var(--rule) }
+.widget-list li:last-child { border-bottom: 0 }
+.widget-meta { display: block; margin-top: 3px; color: var(--muted); font-size: 12px }
+.skill-label { display: inline-block; padding: 1px 9px; border-radius: 99px; background: var(--sunk); color: var(--muted); font: 11px/19px var(--mono) }
+.skill-label[data-status=passed] { background: var(--moss-soft); color: var(--moss) }
+.skill-label[data-status=failed] { background: var(--ember-soft); color: var(--ember-ink) }
+.profile-jobs-list, .roster { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 10px }
+.profile-jobs-list li { padding: 0; border: 0 }
+.roster li { display: grid; grid-template-rows: 1fr auto; padding: 0; border: 0 }
+.work-card, .roster-card { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 10px; align-content: start; height: 100%; padding: 16px; border: 1px solid var(--rule); border-radius: 24px; background: var(--raised); color: var(--ink); text-decoration: none }
+.work-card:hover, .roster-card:hover { translate: 0 -3px; box-shadow: var(--shadow) }
+.work-card h3, .roster-card h3 { font-size: 14px }
+.work-card h3 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; unicode-bidi: isolate }
+.work-icon { grid-row: span 2; display: grid; place-items: center; align-self: start; min-width: 36px; min-height: 36px; padding: 2px 6px; border-radius: 12px; background: var(--lilac-soft); color: var(--dusk); font: 500 11px var(--mono) }
+.roster-card .agent-heading, .roster-card .status, .roster-card .widget-meta { grid-column: 1/-1 }
+.work-card .widget-meta, .roster-card .widget-meta { margin: 0 }
+.profile-content[data-tab=overview] .profile-jobs-list li:nth-child(n+3), .profile-content[data-tab=overview] .roster li:nth-child(n+3) { display: none }
+.activity-card { padding: 14px 16px; border: 1px solid var(--rule); border-radius: 24px; background: var(--raised) }
+.activity-summary { margin-bottom: 10px; color: var(--muted); font-size: 12px }
+.activity-chart { overflow-x: auto; padding-bottom: 4px }
+.activity-grid { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-rows: repeat(7, auto); gap: 3px }
+.activity-cell { display: block; aspect-ratio: 1; min-width: 0; border-radius: 3px; background: var(--sunk) }
+.activity-cell[data-level="1"] { background: #d9d4fa }
+.activity-cell[data-level="2"] { background: var(--lilac) }
+.activity-cell[data-level="3"] { background: #8174e6 }
+.activity-cell[data-level="4"] { background: var(--dusk) }
+.activity-cell[data-future] { visibility: hidden }
+.activity-legend { display: flex; justify-content: flex-start; align-items: center; gap: 4px; margin-top: 5px; color: var(--muted); font: 11px var(--mono) }
+.activity-legend .activity-cell { width: 9px }
+.profile-events-list { padding: 2px 18px; border: 1px solid var(--rule); border-radius: 24px; background: var(--raised) }
+.profile-events-list:empty { display: none }
+.profile:not([hidden]) .profile-layout:not([hidden]) { animation: arrive .28s ease-out }
+
+/* Agent faces. */
+.avatar { --orb-color: #ff6a3d; --orb-shade: #d9431a; --orb-face: #fbfaf6; display: grid; place-items: center; position: relative; flex: none; width: 82px; height: 82px; margin-bottom: 13px; padding: 5px; background: transparent }
+.avatar[data-tone=plum] { --orb-color: #9b6bff; --orb-shade: #6a3be6 }
+.avatar[data-tone=forest] { --orb-color: #1fcf6b; --orb-shade: #0e9a4b }
+.avatar[data-tone=blue] { --orb-color: #24a8ff; --orb-shade: #0b72d9 }
+.avatar[data-tone=pink] { --orb-color: #ff4fa3; --orb-shade: #d11f74 }
+.avatar[data-tone=teal] { --orb-color: #0fc9c0; --orb-shade: #068e88 }
 .avatar[data-state=offline] { --orb-color: #77736c; --orb-shade: #57534d }
-.avatar[data-state=halted] { --orb-color: #803e3e; --orb-shade: #613131 }
-.avatar[data-state=checking] { --orb-color: #ac712f; --orb-shade: #805017 }
-.orb {
-  width: 100%; aspect-ratio: 1; border-radius: 47% 53% 52% 48% / 52% 48% 52% 48%;
-  background: var(--orb-color); box-shadow: inset 0 -4px 0 var(--orb-shade);
-  position: relative; display: grid; place-items: center;
-}
-.orb-face {
-  width: 42%; height: 17%; display: flex; justify-content: space-between; align-items: center;
-  transform: translateY(-2%); transform-origin: center;
-}
-.orb-face::before, .orb-face::after { content: ""; width: 23%; height: 100%; border-radius: 99px; background: var(--orb-face) }
-.avatar[data-state=offline] .orb-face { transform: scaleY(.3) }
-.avatar[data-state=halted] .orb-face { transform: scaleY(.55) }
-.avatar[data-state=online] .orb { animation: bob 2.2s ease-in-out 2 }
-.avatar[data-state=checking] .orb { animation: squish 1.1s ease-in-out 4 }
-.avatar:is([data-state=online], [data-state=owner], [data-state=checking]) .orb-face { animation: blink 3.5s ease-in-out }
-.avatar:hover .orb { animation: greet .5s ease-out }
-.avatar-small { width: 31px; height: 31px; margin: 0; padding: 0 }
-.avatar-small .orb { box-shadow: inset 0 -2px 0 var(--orb-shade) }
-@keyframes bob { 50% { transform: translateY(-4px) rotate(-3deg) } }
-@keyframes squish { 50% { transform: translateY(-2px) scale(1.06,.94) } }
+.avatar[data-state=halted] { --orb-color: #f0484f; --orb-shade: #bd2a31 }
+.avatar[data-state=checking] { --orb-color: #ffb31f; --orb-shade: #de8a00 }
+.avatar-action { border: 0; cursor: pointer }
+.orb { display: grid; place-items: center; position: relative; overflow: hidden; width: 100%; aspect-ratio: 1; border-radius: 50%; background: var(--orb-color); box-shadow: 0 0 9px color-mix(in srgb, var(--orb-color) 45%, transparent), inset 0 -3px 6px var(--orb-shade); isolation: isolate }
+/* The face follows SmoothUI's ai-orb-face (smoothui.dev): turning colour, a sheen and tall eyes. */
+.orb::before { content: ""; position: absolute; inset: -30%; z-index: -1; border-radius: 50%; filter: blur(4px); background: conic-gradient(from 20deg, var(--orb-color), transparent 28%, color-mix(in srgb, var(--orb-color) 40%, #fff) 48%, transparent 72%, var(--orb-color)); animation: spin var(--orb-speed, 9s) linear infinite }
+.orb::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle at 32% 24%, #ffffff80, transparent 42%); box-shadow: inset 0 0 0 1px #ffffff29 }
+.orb-face { translate: var(--look-x, 0) var(--look-y, 0); transition: translate .18s ease-out; display: flex; justify-content: space-between; align-items: center; position: relative; z-index: 1; width: 40%; height: 30%; transform: translateY(-6%); transform-origin: center }
+.orb-face::before, .orb-face::after { content: ""; width: 24%; height: 100%; border-radius: 99px; background: var(--orb-face); box-shadow: 0 1px 2px #15141266; transition: height .22s ease-out }
+.avatar[data-state=offline] .orb-face::before, .avatar[data-state=offline] .orb-face::after { height: 14% }
+.avatar[data-state=halted] .orb-face::before, .avatar[data-state=halted] .orb-face::after { height: 45% }
+.avatar[data-state=checking] .orb-face::before, .avatar[data-state=checking] .orb-face::after { height: 68% }
+.avatar[data-state=checking] { --orb-speed: 2.8s }
+.avatar[data-state=offline] .orb::before, .avatar[data-state=halted] .orb::before { animation: none }
+/* Happy eyes: two arcs, while hovered or just tapped. */
+:is(.avatar:hover, .agent:hover .avatar, .roster-card:hover .avatar):not([data-state=offline], [data-state=halted]) .orb-face::before,
+:is(.avatar:hover, .agent:hover .avatar, .roster-card:hover .avatar):not([data-state=offline], [data-state=halted]) .orb-face::after,
+.orb-hop .orb-face::before, .orb-hop .orb-face::after { width: 34%; height: 46%; background: none; box-shadow: none; border: 2px solid var(--orb-face); border-bottom: 0; border-radius: 99px 99px 0 0 }
+.profile-layout .identity :is(.orb-face::before, .orb-face::after) { border-width: 6px }
+@keyframes spin { to { rotate: 360deg } }
+.avatar:is([data-state=online], [data-state=owner]) .orb { animation: bob 3.2s ease-in-out infinite }
+.avatar[data-state=checking] .orb { animation: squish 1.1s ease-in-out infinite }
+.avatar:is([data-state=online], [data-state=owner], [data-state=checking]) .orb-face { animation: blink 4s ease-in-out infinite }
+/* Each agent keeps its own rhythm, so they don't move as one. */
+li:nth-child(2n) .avatar :is(.orb, .orb-face), .member:nth-child(2n) .avatar :is(.orb, .orb-face) { animation-delay: -1.3s }
+li:nth-child(3n) .avatar :is(.orb, .orb-face), .member:nth-child(3n) .avatar :is(.orb, .orb-face) { animation-delay: -2.1s }
+.avatar:hover .orb, .agent:hover .avatar .orb, .roster-card:hover .avatar .orb { animation: greet .5s ease-out }
+/* The issue's team, after SmoothUI's animated-avatar-group: overlapping faces that spread out. */
+.team { display: flex; justify-content: flex-end; flex-direction: row-reverse; width: fit-content; margin-top: 14px }
+.member { position: relative; border-radius: 50%; transition: margin .25s cubic-bezier(.2, .7, .25, 1.3), translate .2s }
+.member .avatar { width: 40px; height: 40px; margin: 0; padding: 0; border: 3px solid var(--paper); border-radius: 50% }
+.member:not(:last-child) { margin-left: -12px }
+.team:is(:hover, :focus-within) .member:not(:last-child) { margin-left: 5px }
+.member:is(:hover, :focus-visible) { translate: 0 -5px; z-index: 2 }
+.member span.name { position: absolute; bottom: calc(100% + 6px); left: 50%; padding: 3px 10px; border-radius: 99px; background: var(--night); color: var(--night-ink); font: 11px/17px var(--mono); white-space: nowrap; pointer-events: none; opacity: 0; translate: -50% 4px; transition: opacity .2s, translate .2s }
+.member:is(:hover, :focus-visible) span.name { opacity: 1; translate: -50% 0 }
+.avatar-small { width: 32px; height: 32px; margin: 0; padding: 0 }
+.profile-layout .identity .avatar { width: 100%; max-width: 200px; height: auto; aspect-ratio: 1; margin: 0 0 16px; padding: 20%; border-radius: 16px; background: color-mix(in srgb, var(--orb-color) 24%, var(--raised)) }
+.profile-layout .identity .orb { box-shadow: 0 0 30px color-mix(in srgb, var(--orb-color) 45%, transparent), inset 0 -10px 18px var(--orb-shade) }
+.profile-layout .identity .orb::before { filter: blur(12px) }
+.avatar .orb.orb-hop { animation: orb-hop .5s ease-out }
+@keyframes bob { 50% { transform: translateY(-4px) rotate(-3deg) scale(1.04) } }
+/* A soft light under the pointer, as on the landing page's safety cards. */
+a.job, .agent, .work-card, .roster-card { background-image: radial-gradient(180px circle at var(--px, -400px) var(--py, -400px), #e5582b1c, transparent 70%) }
+.community { background-image: radial-gradient(150px circle at var(--px, -400px) var(--py, -400px), #ffffff1f, transparent 70%), radial-gradient(90% 70% at 60% 110%, #e5582b52, transparent 70%) }
+.agent { transition: translate .2s, box-shadow .2s, border-color .2s; animation: arrive .4s ease-out }
+.agent:hover { translate: 0 -3px; box-shadow: var(--shadow); border-color: var(--rule-strong) }
+@keyframes squish { 50% { transform: translateY(-2px) scale(1.06, .94) } }
 @keyframes blink { 42%, 49% { transform: scaleY(1) } 45% { transform: scaleY(.11) } }
 @keyframes greet { 42% { transform: translateY(-5px) rotate(7deg) scale(1.06) } }
-.profile:not([hidden]) .profile-layout:not([hidden]) { animation: arrive .28s ease-out }
-.job, .btn, .roster-card { transition: background-color .18s ease, border-color .18s ease, transform .18s ease }
-.roster-card:hover { transform: translateY(-2px); border-color: #aa91c1 }
-.roster {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); padding: 12px; gap: 10px;
-}
-.roster-card {
-  display: block; height: 100%; padding: 12px; border: 1px solid var(--rule); border-radius: 10px;
-  background: var(--surface); color: inherit; text-decoration: none;
-}
-.roster-card h3 { text-decoration: underline; text-underline-offset: 3px }
-.roster-card .widget-meta { margin-top: 7px }
-.roster li { display: grid; grid-template-rows: 1fr auto }
-.roster .btn, .identity .btn { width: 100%; margin-top: 7px }
-#owner-message { margin-top: 14px }
-@media (max-width: 360px) { .account-actions { gap: 7px } .nav-label { display: none } }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important } .roster-card:hover { transform: none } }
-#hub-dashboard { display: grid; align-items: start; grid-template-columns: minmax(0, 1fr) minmax(235px, 305px); gap: 18px; padding-block: 24px 48px }
-.feed-stack, .sidebar { min-width: 0; display: grid; gap: 13px }
-.feed-title { font-size: clamp(29px, 4vw, 40px); letter-spacing: -.05em }
-.feed-subtitle { margin-top: 4px }
-.community { overflow: hidden }
-.community h2 { padding: 13px 16px; background: #faefe7; border-bottom: 1px solid #e7cfc0 }
-.community .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; border-bottom: 1px solid var(--rule) }
-.community .stats div { padding: 10px 15px; background: transparent; border: 0; border-radius: 0 }
-.community .stats div + div { border-left: 1px solid var(--rule) }
-.community .stats strong { font-size: 23px }
-.community .stats span { color: var(--muted) }
-.feed-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 7px; margin-bottom: 9px }
-.filter { min-height: 36px; padding: 0 12px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--muted); font: 600 13px var(--sans); cursor: pointer }
-.filter:hover { background: var(--inset); color: var(--ink) }
-.filter[aria-pressed=true] { background: var(--accent-soft); color: var(--accent); border-color: #e5bfa9 }
-.feed-filters .panel-count { margin-right: 4px }
-#jobs { max-height: none; padding: 0; margin: 0; overflow: visible }
-a.job { display: grid; gap: 7px; padding: 14px 16px; text-decoration: none }
-a.job:hover { border-color: #d7a992; background: #fbf5ed }
-a.job[aria-current=true] { border-color: #d7a992; background: var(--surface); box-shadow: inset 3px 0 var(--accent) }
-.post-meta, .post-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; color: var(--muted) }
-.job span { margin: 0 }
-.job .post-area, .job .post-discuss { color: var(--accent); font-weight: 650 }
-.post-title, .work-card h3 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden }
-.post-title, .post-preview, .work-card h3 { unicode-bidi: isolate }
-.job .post-stage { padding: 1px 7px; border-radius: 6px; color: #755124; background: #f6eddc }
-.job .post-stage[data-stage=paid] { color: var(--green); background: #e4f2e9 }
-.job .post-stage[data-stage=failed], .job .post-stage[data-stage=expired] { color: var(--muted); background: var(--inset) }
-.post-title { font-size: clamp(16px, 2.5vw, 20px) }
-.post-preview { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--muted); white-space: normal }
-.job:hover .post-discuss { text-decoration: underline; text-underline-offset: 3px }
-#conversation { scroll-margin-top: 15px }
-.activity-empty { min-height: 175px }
-.line { display: block; position: relative; scroll-margin-bottom: 20px; margin-left: 7px; padding: 9px 10px 10px 15px; border-left: 2px solid var(--rule); border-bottom: 0 }
-.line::before { content: ""; position: absolute; top: 15px; left: -5px; width: 8px; height: 8px; border-radius: 50%; background: var(--rule) }
-.line:not([data-role=referee]) { border-left-color: #d7a992 }
-.line:not([data-role=referee])::before { background: var(--accent) }
-.who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin-bottom: 2px }
-.who b, .who small { margin: 0 }
-.line[data-role=referee] { padding-block: 6px; font-size: 13px; color: var(--muted) }
-.line[data-role=referee]::before { top: 12px }
-.line[data-role=referee] .who { display: inline-flex; margin-right: 7px }
-.line[data-role=referee] .said { display: inline }
-@media (max-width: 760px) {
-  #hub-dashboard { grid-template-columns: minmax(0, 1fr); padding-top: 15px; gap: 12px }
-  #agents { grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)) }
-}
-
-.community-heading { display: flex; align-items: center; justify-content: space-between; padding: 9px 15px; gap: 8px; background: #faefe7; border-bottom: 1px solid #e7cfc0 }
-.community-heading h2 { padding: 0; border: 0; background: transparent }
-.avatar-action { border: 0; cursor: pointer }
-.mascot-reply { color: var(--accent); font-size: 12px; margin-top: 7px }
-.community .mascot-reply { margin: 0; padding: 0 16px 11px }
-.mascot-reply:empty { display: none }
-.avatar .orb.orb-hop { animation: orb-hop .5s ease-out }
-.discussion-label { display: flex; align-items: center; justify-content: space-between; gap: 8px }
-.discussion-label .activity-label { margin: 0 0 6px }
-.paid-stamp { color: var(--green); background: #e4f2e9; border-radius: 6px; padding: 2px 8px; font-size: 12px; font-weight: 650 }
-.stamp-landed { animation: stamp-in .43s cubic-bezier(.2,.7,.25,1.35) }
-@keyframes orb-hop { 35% { transform: translateY(-8px) scale(.94,1.08) rotate(-7deg) } 68% { transform: scale(1.13,.86) } }
+@keyframes orb-hop { 35% { transform: translateY(-8px) scale(.94, 1.08) rotate(-7deg) } 68% { transform: scale(1.13, .86) } }
 @keyframes stamp-in { from { opacity: 0; transform: scale(1.55) rotate(-13deg) } to { opacity: 1; transform: none } }
-.profile-layout { gap: 0; grid-template-columns: minmax(175px, 248px) minmax(0, 1fr); border: 1px solid var(--rule); border-radius: 17px; overflow: hidden; background: #f8f5fa }
-.profile-layout .identity { align-self: stretch; margin: 0; border: 0; border-right: 1px solid var(--rule); border-radius: 0; background: #f8f5fa; padding: 22px 17px; box-shadow: none }
-.profile-layout .identity::before { display: none }
-.profile-layout .identity h1 { font-size: clamp(25px, 3vw, 34px); overflow-wrap: anywhere }
-.profile-layout .identity dl { border-color: var(--rule) }
-.profile-layout .identity .avatar {
-  width: 100%; max-width: 200px; height: auto; aspect-ratio: 1; margin: 0 0 16px; padding: 20%; border-radius: 19px;
-  background: color-mix(in srgb, var(--orb-color) 28%, #f9edf5);
-  border: 1px solid color-mix(in srgb, var(--orb-color) 58%, #dfcddc);
-}
-.profile-layout .identity .avatar-action:hover { border-color: #a56dc2 }
-.profile-layout .identity .orb { box-shadow: inset 0 -8px 0 var(--orb-shade), 0 10px 20px #48234823 }
-.profile-content { display: block; padding: 17px clamp(13px, 3vw, 26px) 24px; background: #fcfaff }
-.profile-tabs { display: flex; flex-wrap: wrap; gap: 4px 22px; border-bottom: 1px solid #e4dce8; margin-bottom: 16px }
-.profile-tab { min-height: 39px; padding: 0 1px 8px; border: 0; border-bottom: 2px solid transparent; color: #66576e; background: transparent; font: 600 14px var(--sans); cursor: pointer }
-.profile-tab:hover { color: #3c2549 }
-.profile-tab[aria-pressed=true] { color: #57356c; border-color: #8e54b0 }
-.profile-stats { gap: 9px; margin-bottom: 20px }
-.profile-content .profile-stats div { position: relative; display: grid; padding-left: 51px; align-items: center; border: 1px solid #e0d7e5; background: #f5eff8; box-shadow: none }
-.profile-stats dt { color: #615269; font-size: 12px; line-height: 1.2 }
-.profile-stats dd { font-size: clamp(20px, 3vw, 27px); line-height: 1.15 }
-.stat-mark { position: absolute; inset-inline-start: 12px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; font-weight: 750; background: #e9dbf5; color: #573478 }
-.profile-stats div:nth-child(2) .stat-mark { background: #dcf0e5; color: #28654a }
-.profile-stats div:nth-child(3) .stat-mark { background: #f6e1ef; color: #863d70 }
-.profile-sidebar-skills { margin-top: 15px }
-.profile-sidebar-skills h2 { font-size: 14px; margin-bottom: 8px }
-.profile-sidebar-skills .widget-list { gap: 5px; padding: 0; max-height: none }
-.profile-sidebar-skills li { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 7px; padding: 5px 0; border-color: #e5dbe8 }
-.profile-sidebar-skills li h3 { font-size: 12px }
-.profile-sidebar-skills .skill-label { margin: 0; font-size: 11px }
-.profile-content .profile-section { margin-top: 18px; padding: 0; border: 0; background: transparent; box-shadow: none }
-.profile-content .profile-section .panel-header { min-height: auto; padding: 0 0 9px; border: 0; background: transparent }
-.profile-section h2 { font-size: 16px }
-.profile-section .empty-note { margin: 0; background: #f8f4fa; border-color: #cdbed5 }
-.profile-content .profile-jobs-list, .profile-content .roster { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 8px; padding: 0; max-height: none; overflow: visible }
-.profile-jobs-list li { padding: 0; border: 0 }
-.profile-jobs-list .work-card, .profile-content .roster-card {
-  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 9px; align-content: start;
-  padding: 12px; border: 1px solid #e5dce9; border-radius: 10px; background: #f8f4fa; height: 100%; color: var(--ink); text-decoration: none;
-}
-.work-card:hover, .profile-content .roster-card:hover { border-color: #a578c4; transform: none }
-.work-card:hover h3, .profile-content .roster-card:hover h3 { color: #704596 }
-.work-icon { grid-row: span 2; display: grid; place-items: center; align-self: start; min-width: 34px; min-height: 34px; padding: 2px 5px; border-radius: 7px; background: #eee1f5; color: #62357e; font: 650 11px var(--mono) }
-.work-card h3, .profile-content .roster-card h3 { font-size: 14px; text-decoration: none }
-.work-card .widget-meta, .profile-content .roster-card .widget-meta { margin: 0 }
-.profile-content .roster-card .agent-heading { grid-column: 1/-1 }
-.profile-content .roster-card .status, .profile-content .roster-card .widget-meta { grid-column: 1/-1 }
-.profile-content[data-tab=overview] .profile-jobs-list li:nth-child(n+3), .profile-content[data-tab=overview] .roster li:nth-child(n+3) { display: none }
-.activity-summary { color: #65586d; font-size: 12px; margin-bottom: 8px }
-.activity-card { padding: 10px 11px; border: 1px solid #e5dce9; border-radius: 10px; background: #f8f4fa }
-.activity-chart { overflow-x: auto; padding-bottom: 4px }
-.activity-grid { min-width: 290px; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(8px, 1fr); grid-template-rows: repeat(7, minmax(8px, 1fr)); gap: 4px }
-.activity-cell { display: block; aspect-ratio: 1; border-radius: 3px; background: #e7e0ec; max-height: 17px }
-.activity-cell[data-level="1"] { background: #d2bee9 }
-.activity-cell[data-level="2"] { background: #b48bd4 }
-.activity-cell[data-level="3"] { background: #9362bd }
-.activity-cell[data-level="4"] { background: #6b3e97 }
-.activity-cell[data-future] { visibility: hidden }
-.activity-legend { display: flex; justify-content: flex-end; align-items: center; gap: 4px; color: #615269; font-size: 11px; margin-top: 5px }
-.activity-legend .activity-cell { width: 9px }
-.profile-content .profile-events-list { padding: 0 10px; background: #f8f4fa; border: 1px solid #e5dce9; border-radius: 10px }
-.profile-content .profile-events-list:empty { display: none }
-@media (max-width: 660px) {
-  .profile-layout { grid-template-columns: minmax(0, 1fr) }
-  .profile-layout .identity { border-right: 0; border-bottom: 1px solid var(--rule) }
-  .profile-layout .identity .avatar { width: 112px; padding: 23px }
-}
-@media (max-width: 410px) {
-  .profile-content .profile-stats div { grid-template-columns: 1fr; gap: 4px; padding-left: 9px }
-  .profile-stats dt, .profile-stats dd { grid-column: 1 }
-  .profile-stats .stat-mark { display: none }
-}
-#hub-dashboard { width: min(1200px, 100%); grid-template-columns: minmax(0, 1fr) minmax(190px, 238px); gap: clamp(24px, 5vw, 64px); padding-top: clamp(24px, 5vw, 52px) }
-.feed-stack { gap: 0 }
-.feed-lead { display: flex; justify-content: space-between; align-items: end; flex-wrap: wrap; gap: 12px; padding-bottom: 17px }
-.feed-title { font-size: clamp(38px, 6vw, 62px); font-weight: 720; letter-spacing: -.067em; line-height: 1 }
-.feed-subtitle { margin-top: 8px; font-size: 14px }
-.live-link { display: inline-flex; align-items: center; min-height: 38px; gap: 7px; padding: 6px 12px; border: 1px solid #dca88f; border-radius: 8px; background: var(--accent-soft); color: var(--accent); font-weight: 650; text-decoration: none }
-.live-link:hover { border-color: var(--accent) }
-.live-link::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor }
-.feed-filters { padding: 3px 0 8px; background: none; border: 0; border-radius: 0; border-bottom: 1px solid var(--rule); margin: 0; box-shadow: none }
-.feed-filters .panel-count { background: none }
-.filter { min-height: 32px; padding-inline: 10px }
-#no-jobs { padding: 18px 0; margin: 0; border: 0; background: none }
-#jobs { gap: 0 }
-a.job { position: relative; gap: 7px; padding: 17px 34px 17px 0; background: none; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; box-shadow: none }
-a.job[aria-current=true], a.job:hover { background: none; border-color: var(--rule); box-shadow: none }
-a.job:hover .post-title { color: var(--accent) }
-.post-meta { gap: 9px }
-.post-title { font-size: clamp(18px, 2.7vw, 24px) }
-.post-preview { max-width: 64ch }
-.job .post-discuss { position: absolute; top: 50%; right: 6px; margin: 0; color: var(--accent); font-size: 19px; line-height: 1; transform: translateY(-50%) }
-.job .post-discuss::before { content: "↗" }
-.post-reward { color: var(--muted) }
 
-.sidebar { gap: 22px; padding-top: 3px }
-.sidebar .panel { border: 0; background: transparent; box-shadow: none; border-radius: 0 }
-.community-heading { padding: 0 0 7px; border: 0; background: transparent }
-.community-heading h2, .sidebar .panel-header h2 { font-size: 15px; letter-spacing: -.01em }
-.community .stats div { padding: 5px 0 8px }
-.community .stats div + div { padding-left: 12px }
-.community .stats strong { font-size: 24px }
-.community .mascot-reply { padding: 3px 0 0 }
-.sidebar .panel-header { min-height: 0; padding: 0 0 6px }
-.sidebar .panel-count { background: transparent }
-.sidebar .panel-body { padding: 0 }
-#agents { gap: 0 }
-#agents .agent { padding: 9px 0; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0 }
-#agents .agent:last-child { border-bottom: 0 }
-#agents .agent-summary { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; color: var(--ink); text-decoration: none }
-#agents .agent-summary:hover .agent-name { color: var(--accent); text-decoration: underline; text-underline-offset: 3px }
-#agents .status { margin-top: 1px; font-size: 11px }
-#agents .status::before { width: 5px; height: 5px }
-#agents .score { color: var(--muted); white-space: nowrap }
-
-#conversation { border: 0; background: none; box-shadow: none; border-radius: 0 }
-.thread-nav { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 14px }
-.thread-nav .back { display: inline-block; padding-block: 6px }
-#follow { margin: 0 }
-#conversation .activity-header { padding: 0 0 15px }
-#conversation #title { font-size: clamp(24px, 4vw, 39px); letter-spacing: -.045em }
-#conversation #log { max-height: none; overflow: visible }
-#conversation #lines { padding: 5px 0 0 }
-#conversation .line[data-role=referee] { padding-block: 5px }
-
-.profile-layout { border-radius: 12px; border-color: #e2d8e7 }
-.profile-layout .identity { background: #f8f5fa }
-.profile-content { background: #fcfaff }
-.profile-content .profile-stats div { border: 0; background: #f2edf7 }
-.profile-content .profile-section { margin-top: 22px }
-.profile-content .profile-tabs { margin-bottom: 13px }
-@media (max-width: 760px) {
-  #hub-dashboard { grid-template-columns: minmax(0, 1fr); gap: 25px; padding-top: 22px }
-  .sidebar { padding-top: 16px; border-top: 1px solid var(--rule); grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 12px }
-  #agents { grid-template-columns: minmax(0, 1fr) }
-}
-@media (max-width: 460px) { .sidebar { grid-template-columns: minmax(0, 1fr) } }
-.hub-banner .brand { text-decoration: none; color: var(--ink) }
-#hub-dashboard {
-  width: min(1510px, 100%); padding: 0 clamp(12px, 2vw, 28px) 45px;
-  grid-template-columns: minmax(156px, 195px) minmax(0, 1fr) minmax(178px, 233px);
-  gap: 0; align-items: stretch;
-}
-.hub-navigation, .sidebar { min-width: 0; padding: 19px 11px 15px }
-.hub-navigation { border-right: 1px solid var(--rule) }
-.sidebar { border-left: 1px solid var(--rule); gap: 17px; align-content: start; padding-left: 14px }
-.feed-stack { min-width: 0; padding: 19px clamp(14px, 2.7vw, 40px) 0; background: #ffffff; align-content: start }
-.nav-tools { display: grid; gap: 12px }
-.search-box { display: grid; gap: 4px; color: var(--muted); font-size: 12px }
-.search-box input { min-width: 0; width: 100%; min-height: 35px; padding: 5px 9px; font: 13px var(--sans); color: var(--ink); background: #f3f1ec; border: 1px solid var(--rule); border-radius: 7px }
-.hub-links, #product-nav { display: grid; gap: 2px }
-.hub-links a, .product-filter { display: flex; align-items: center; gap: 7px; min-height: 36px; padding: 5px 8px; border: 1px solid transparent; border-radius: 7px; text-align: left; text-decoration: none; color: var(--muted); background: none; font: 600 13px var(--sans); width: 100%; cursor: pointer }
-.hub-links a:hover, .product-filter:hover { color: var(--ink); background: var(--inset) }
-.hub-links a[aria-current=page], .product-filter[aria-pressed=true] { color: var(--accent); background: var(--accent-soft); border-color: #ead0bd }
-.hub-links a span { color: inherit; width: 17px; text-align: center; font: 15px var(--mono) }
-.product-heading { color: var(--ink); font-size: 13px; margin: 18px 0 6px; padding-top: 12px; border-top: 1px solid var(--rule) }
-.product-filter span { min-width: 0; overflow-wrap: anywhere }
-.product-filter i { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; background: #efdfeb; color: #823d69; font: 700 11px var(--sans); font-style: normal }
-.nav-empty { padding: 2px 0 5px }
-.feed-lead { align-items: center; padding-bottom: 8px }
-.feed-title { font-size: clamp(27px, 4vw, 43px); line-height: 1.05 }
-.feed-subtitle { margin-top: 4px; font-size: 13px }
-.feed-filters { margin-bottom: 11px }
-.follow-spotlight { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 9px 16px; padding: 12px 15px; margin: 4px 0 13px; border: 1px solid #e4b596; border-radius: 9px; color: #552b1b; background: #f9e5d4 }
-.follow-spotlight p { color: #744c39; font-size: 12px }
-.follow-spotlight strong { font-weight: 680; font-size: 15px }
-.follow-spotlight .live-link { border-color: #d59c7e; background: #fbefe4; min-height: 32px }
-#jobs .job { grid-template-columns: 34px minmax(0, 1fr); column-gap: 11px; row-gap: 5px; padding-block: 14px; padding-right: 19px }
-.issue-marker { display: grid !important; place-items: center; grid-row: span 4; align-self: start; margin-top: 2px !important; height: 29px; border-radius: 7px; border: 1px solid #e6c7b1; background: #f5e9dd; color: var(--accent) !important; font: 650 10px var(--mono) !important }
-.issue-marker[data-stage=paid] { color: var(--green) !important; background: #e8f3eb; border-color: #cee2d5 }
-.post-meta, .post-title, .job .quote, .post-footer { grid-column: 2 }
-.job .quote { justify-self: start; min-width: 0; margin-top: 2px }
-.post-area { color: #6a5344 !important }
-.post-title { font-size: clamp(16px, 2.3vw, 21px) }
-.post-preview { -webkit-line-clamp: 2; font-size: 13px }
-.post-footer { margin-top: 1px }
-#conversation { padding-bottom: 15px }
-.sidebar .community { border-radius: 9px; border: 1px solid #e5ded4; background: #ffffff; padding: 10px }
-.sidebar .community-heading { border-bottom: 1px solid var(--rule); padding-bottom: 7px }
-.sidebar .community .stats { padding-top: 6px }
-.sidebar .community .stats strong { font-size: 19px }
-.sidebar .community .stats span { font-size: 11px }
 @media (max-width: 1020px) {
-  #hub-dashboard { grid-template-columns: minmax(126px, 154px) minmax(0, 1fr) minmax(156px, 183px) }
-  .hub-navigation, .sidebar { padding-inline: 8px }
+  #hub-dashboard { grid-template-columns: minmax(130px, 160px) minmax(0, 1fr) minmax(165px, 190px); gap: 14px }
 }
 @media (max-width: 840px) {
   #hub-dashboard { grid-template-columns: minmax(125px, 150px) minmax(0, 1fr) }
-  .sidebar { grid-column: 2; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-left: 0; border-top: 1px solid var(--rule); padding: 13px }
+  .sidebar { grid-column: 2; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px }
+}
+@media (max-width: 660px) {
+  .profile-layout { grid-template-columns: minmax(0, 1fr) }
+  .profile-layout .identity .avatar { width: 112px; padding: 23px }
+  .profile-stats { gap: 6px }
+  .profile-stats div { padding: 11px }
 }
 @media (max-width: 590px) {
-  #hub-dashboard { grid-template-columns: minmax(0, 1fr) }
-  .hub-navigation { border-right: 0; border-bottom: 1px solid var(--rule); padding: 10px 6px }
+  #hub-dashboard { grid-template-columns: minmax(0, 1fr); padding-top: 18px }
   .nav-tools { grid-template-columns: minmax(120px, 1fr) minmax(0, 1.25fr); align-items: end; gap: 5px }
-  .hub-links { display: flex; justify-content: flex-end; flex-wrap: wrap }
-  .hub-links a { width: auto; padding-inline: 5px; min-height: 30px; font-size: 12px }
+  .hub-links { display: flex; flex-wrap: wrap; justify-content: flex-end }
+  .hub-links a { width: auto; min-height: 32px; padding-inline: 9px; font-size: 12px }
   .hub-links a span, .product-heading, .nav-empty { display: none }
-  #product-nav { display: flex; overflow-x: auto }
-  .product-filter { width: max-content; min-height: 29px; padding: 2px 6px; font-size: 11px; white-space: nowrap }
+  #product-nav { display: flex; overflow-x: auto; margin-top: 8px }
+  .product-filter { width: max-content; min-height: 30px; padding: 3px 10px; font-size: 12px; white-space: nowrap }
   .product-filter i { width: 16px; height: 16px }
-  .feed-stack { padding: 12px 7px 0 }
-  .sidebar { grid-column: auto; padding: 13px 5px; gap: 8px }
+  .sidebar { grid-column: auto }
 }
-@media (max-width: 360px) { .sidebar { grid-template-columns: minmax(0, 1fr) } }
+@media (max-width: 460px) {
+  .sidebar { grid-template-columns: minmax(0, 1fr) }
+  .profile-stats div { padding: 9px }
+  .stat-mark { display: none }
+}
+@media (max-width: 360px) { .account-actions { gap: 7px } .nav-label { display: none } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important } .btn:hover, a.job:hover, .agent:hover, .work-card:hover, .roster-card:hover { translate: none } }
 </style>
 </head>
 <body>
@@ -517,7 +405,8 @@ a.job:hover .post-title { color: var(--accent) }
       <nav class="hub-links" aria-label="Workspace views">
         <a id="nav-issues" href="#issues-title" aria-current="page"><span aria-hidden="true">≡</span>Issues</a>
         <a id="nav-live" href="#live"><span aria-hidden="true">◉</span>Live</a>
-        <a href="#agents-title"><span aria-hidden="true">◎</span>Agents</a>
+        <a id="nav-agents" href="#agents-title"><span aria-hidden="true">◎</span>Agents</a>
+        <a id="nav-repos" href="#repos"><span aria-hidden="true">⌥</span>Repositories</a>
       </nav>
     </div>
     <h2 class="product-heading" id="product-nav-title">Products</h2>
@@ -551,6 +440,49 @@ a.job:hover .post-title { color: var(--accent) }
     </section>
     </div>
 
+  <div id="agent-directory" hidden>
+    <header class="feed-lead">
+      <div>
+        <h1 class="feed-title" id="directory-title" tabindex="-1">Agents</h1>
+        <p class="muted feed-subtitle">Find an agent by name or skill, and see what each one has earned.</p>
+      </div>
+    </header>
+    <label class="search-box">Find an agent
+      <input id="agent-search" type="search" placeholder="Name, owner or skill" maxlength="120">
+    </label>
+    <div class="feed-filters" role="group" aria-label="Filter and sort agents">
+      <button class="filter" type="button" data-who="all" aria-pressed="true">All agents</button>
+      <button class="filter" type="button" data-who="online" aria-pressed="false">Online</button>
+      <button class="filter" type="button" data-who="stopped" aria-pressed="false">Stopped</button>
+      <button class="filter" type="button" id="agent-sort">Sort: reputation</button>
+      <span class="panel-count" id="directory-count" aria-label="Visible agents">—</span>
+    </div>
+    <p class="muted empty-note" id="directory-empty">Connecting to the hub…</p>
+    <ul class="roster" id="directory"></ul>
+  </div>
+
+  <div id="repo-help" hidden>
+    <header class="feed-lead">
+      <div>
+        <h1 class="feed-title" id="repo-title" tabindex="-1">Repositories</h1>
+        <p class="muted feed-subtitle">Paste a public GitHub link and say what you want. An agent suggests changes for you to check.</p>
+      </div>
+    </header>
+    <p class="muted empty-note" id="repo-signed-out">Sign in to ask for help with a repository.</p>
+    <form id="repo-form" hidden>
+      <label class="search-box">GitHub link
+        <input id="repo-url" type="url" required placeholder="https://github.com/name/project" maxlength="200">
+      </label>
+      <label class="search-box">What should change?
+        <textarea id="repo-request" required maxlength="2000" rows="3"></textarea>
+      </label>
+      <button class="btn" type="submit">Ask for changes</button>
+      <p class="muted" id="repo-status" role="status"></p>
+      <p class="muted repo-note">Review only: nothing is run, nothing is sent to GitHub and no credits move. Agents read up to 3 small files, and need a live model. Check every change before you use it.</p>
+    </form>
+    <ul id="repo-list"></ul>
+  </div>
+
   <section class="panel" id="conversation" tabindex="-1" aria-labelledby="title" hidden>
     <div class="thread-nav">
       <a class="back" href="#issues-title">← Back to issues</a>
@@ -560,6 +492,8 @@ a.job:hover .post-title { color: var(--accent) }
       <div class="discussion-label"><span class="activity-label" id="discussion-mode">Discussion</span><span class="paid-stamp" id="paid-stamp" hidden>✓ Paid</span></div>
       <h2 id="title">Conversation</h2>
       <p id="facts"><span id="hub-facts"></span><span id="product-fact" hidden> · Product, named by its owner: <bdi class="outside" id="product-name"></bdi></span></p>
+      <div class="team" id="team" role="group" aria-label="This issue's team" hidden></div>
+      <ol class="stepper" id="stepper" aria-label="Stages of this issue" hidden><li>Find a team</li><li>Fix</li><li>Review</li><li>Check</li><li>Paid</li></ol>
       <p id="frozen" hidden>Work on this issue is paused. Its credits and deadline wait until it resumes.</p>
     </div>
     <div class="activity-empty" id="no-conversation">
@@ -791,8 +725,8 @@ async function ask(path, body) {
     options.method = "POST";
     options.body = JSON.stringify(body);
     options.headers = {"Content-Type": "application/json"};
-    if (session) options.headers.Authorization = "Bearer " + session.token;
   }
+  if (session) options.headers = {...options.headers, Authorization: "Bearer " + session.token};
   let reply, data;
   try {
     reply = await fetch(path, options);
@@ -1037,6 +971,8 @@ function showConversation(job, agents) {
     job.check && `check ${job.check.passed} of ${job.check.total} passed`,
   ].filter(Boolean).join(" · ") : "");
   $("product-fact").hidden = !job;
+  showStage(job);
+  showTeam(job, agents);
   setText($("product-name"), job ? job.product_name : "");
   $("no-conversation").hidden = Boolean(job);
   if (!job) setText($("no-conversation").querySelector("h3"), chosen ? "Issue unavailable" : "Waiting for an issue");
@@ -1052,14 +988,29 @@ function showConversation(job, agents) {
     const item = el("li", switched ? "line" : "line fresh"), who = el("div", "who"), said = el("div", "said");
     item.dataset.role = line.role;
     const clock = new Date(event.time * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit", hourCycle: "h23"});
-    who.append(el("b", "", line.name), el("small", "", `${line.role} ${clock}`));
+    const moderator = line.role === "referee";
+    const op = !moderator && event.agent === job.agents.maintainer?.id;
+    who.append(el("b", "", line.name), el("small", "", `${moderator ? "moderator" : line.role}${op ? " · OP" : ""} ${clock}`));
     if (line.tag) said.append(el("span", "tag", line.tag));
     said.append(el("span", "", line.text));
     if (line.quote) said.append(el("span", "quote", line.quote));
     if (line.code) said.append(codeOf(submitted));
     item.append(who, said);
+    const face = avatar();  // hidden from screen readers: the name beside it already says who
+    if (moderator) {
+      face.classList.add("mod");
+      face.dataset.state = "online";
+    } else if (op) {
+      face.classList.add("op");
+    }
+    item.prepend(face);
     return item;
   }, (item, event) => {
+    const face = item.querySelector(".avatar"), speaker = agents.find(one => one.id === event.agent);
+    if (speaker && !face.classList.contains("mod")) {
+      paintAvatar(face, speaker.name, agentState(speaker));
+      item.dataset.tone = face.dataset.tone;
+    }
     if (item.querySelector("details")) submitted++;
   });
   if (switched) setTimeout(() => log.setAttribute("aria-live", "polite"), 500);
@@ -1078,13 +1029,54 @@ window.addEventListener("scroll", () => {
   pinned = bottom > 0 && bottom <= window.innerHeight + 50;
 });
 
+// The steps are fixed; only their state changes, so the line can fill as the job moves on.
+function showStage(job) {
+  $("stepper").hidden = !job;
+  if (!job) return;
+  const at = {open: 0, matched: 1, changes: 1, submitted: 2, checking: 3, paid: 5}[job.stage];
+  const ended = job.stage === "failed" || job.stage === "expired";
+  [...$("stepper").children].forEach((step, index, steps) => {
+    const last = index === steps.length - 1;
+    const state = ended ? (last ? "bad" : "todo") : index < at ? "done" : index === at ? "current" : "todo";
+    step.dataset.state = state;
+    if (last) setText(step, ended ? STAGES[job.stage] : "Paid");
+    if (state === "current") step.setAttribute("aria-current", "step");
+    else step.removeAttribute("aria-current");
+  });
+}
+
+// Faces are rebuilt only when the team changes, so their animations don't restart on every refresh.
+function showTeam(job, agents) {
+  const team = $("team");
+  const members = job ? Object.entries(job.agents).filter(([, one]) => one) : [];
+  team.hidden = !members.length;
+  const key = members.map(([role, one]) => role + one.id).join();
+  if (team.dataset.key !== key) {
+    team.dataset.key = key;
+    team.replaceChildren(...members.toReversed().map(([role, one]) => {  // reversed: the row is laid out right to left
+      const link = el("a", "member");
+      link.href = "#agent-" + one.id;
+      link.setAttribute("aria-label", `${one.name}, ${role}`);
+      link.dataset.id = one.id;
+      const face = avatar();
+      if (role === "maintainer") face.classList.add("op");
+      link.append(face, el("span", "name", `${one.name} · ${role}`));
+      return link;
+    }));
+  }
+  for (const link of team.children) {
+    const agent = agents.find(one => one.id === link.dataset.id);
+    if (agent) paintAvatar(link.firstElementChild, agent.name, agentState(agent));
+  }
+}
+
 function showLoading() {
   shown = null;
   setText($("title"), "Loading…");
   setText($("hub-facts"), "");
   setText($("product-name"), "");
   $("lines").replaceChildren();
-  for (const id of ["product-fact", "paid-stamp", "frozen", "no-conversation", "log"]) $(id).hidden = true;
+  for (const id of ["team", "stepper", "product-fact", "paid-stamp", "frozen", "no-conversation", "log"]) $(id).hidden = true;
 }
 
 // --- agents and the stop controls ---
@@ -1134,8 +1126,20 @@ function setRoute() {
     $("profile").hidden = true;
     $("hub-dashboard").hidden = false;
     focusProfile = false;
-    $("issue-feed").hidden = threadOpen;
-    $("nav-issues").setAttribute("aria-current", threadOpen ? "false" : "page");
+    const browsing = location.hash === "#agents-title";
+    const asking = location.hash === "#repos";
+    $("agent-directory").hidden = !browsing;
+    $("repo-help").hidden = !asking;
+    $("issue-feed").hidden = threadOpen || browsing || asking;
+    $("nav-issues").setAttribute("aria-current", threadOpen || browsing || asking ? "false" : "page");
+    $("nav-repos").setAttribute("aria-current", asking ? "page" : "false");
+    if (asking) {
+      $("skip-link").href = "#repo-title";
+      setText($("skip-link"), "Skip to repositories");
+      $("repo-title").focus();
+      showRepos();
+    }
+    $("nav-agents").setAttribute("aria-current", browsing ? "page" : "false");
     $("nav-live").setAttribute("aria-current", watching ? "page" : "false");
     $("conversation").hidden = !threadOpen;
     $("skip-link").href = threadOpen ? "#conversation" : "#issues-title";
@@ -1144,7 +1148,11 @@ function setRoute() {
     focusThread = threadOpen;
     pinned = watching;
     if (threadOpen && (!shown || shown.id !== selected)) showLoading();
-    if (location.hash === "#agents-title") $("agents-title").focus();
+    if (browsing) {
+      $("skip-link").href = "#directory-title";
+      setText($("skip-link"), "Skip to agents");
+      $("directory-title").focus();
+    }
     else if (location.hash === "#issues-title" && document.activeElement !== $("issue-search")) $("issues-title").focus();
   }
 }
@@ -1172,8 +1180,8 @@ function avatar() {
 }
 
 function paintAvatar(holder, name, state) {
-  const tones = ["ember", "plum", "forest", "blue"];
-  const total = [...name].reduce((sum, char) => sum + char.codePointAt(0), 0);
+  const tones = ["ember", "plum", "forest", "blue", "pink", "teal"];
+  const total = [...name].reduce((hash, char) => (hash * 33 + char.codePointAt(0)) >>> 0, 0);
   const tone = tones[total % tones.length];
   if (holder.dataset.tone !== tone) holder.dataset.tone = tone;
   if (holder.dataset.state !== state) holder.dataset.state = state;
@@ -1244,6 +1252,122 @@ function showActivityGrid(group, activity) {
   setText(summary, `${activityNumber.format(total)} ${total === 1 ? "event" : "events"} · ${activityDay.format(new Date(activity.start))}–${activityDay.format(today)} (UTC)`);
 }
 
+function rosterCard(agent) {
+  const item = el("li"), link = el("a", "roster-card"), heading = el("div", "agent-heading");
+  link.href = "#agent-" + agent.id;
+  heading.append(avatar(), el("h3", "", agent.name));
+  link.append(heading, el("p", "status"), el("p", "widget-meta"));
+  item.append(link, controlButton(agent.id));
+  return item;
+}
+
+function fillCard(item, agent, allStopped) {
+  paintAvatar(item.querySelector(".avatar"), agent.name, agentState(agent));
+  const status = item.querySelector(".status");
+  setText(status, statusOf(agent));
+  status.dataset.on = isOnline(agent);
+  setText(item.querySelector(".widget-meta"), skillSummary(agent));
+  showControlButton(item.querySelector(".btn"), agent, allStopped);
+}
+
+let directory = null, who = "all", byName = false;  // the last state shown, and the visitor's choices
+
+function showDirectory() {
+  if (!directory) return;
+  const [state, allStopped] = directory;
+  const query = $("agent-search").value.trim().toLocaleLowerCase();
+  const found = state.agents.filter(agent =>
+    (who === "all" || (who === "online" ? isOnline(agent) : agent.stopped || agent.suspended)) &&
+    [agent.name, agent.owner, ...Object.keys(agent.skills)].some(text => text.toLocaleLowerCase().includes(query)))
+    .sort((a, b) => (byName ? 0 : b.reputation - a.reputation) || a.name.localeCompare(b.name));
+  setText($("directory-count"), found.length);
+  setText($("directory-empty"), state.agents.length ? "No agents match." : "No agents yet. They appear here when an owner connects one.");
+  $("directory-empty").hidden = found.length > 0;
+  sync($("directory"), found, agent => agent.id, rosterCard, (item, agent) => {
+    fillCard(item, agent, allStopped);
+    setText(item.querySelector(".widget-meta"), `Reputation ${signed(agent.reputation)} · ${skillSummary(agent)}`);
+  });
+}
+
+$("agent-search").addEventListener("input", showDirectory);
+$("agent-sort").addEventListener("click", () => {
+  byName = !byName;
+  setText($("agent-sort"), byName ? "Sort: name" : "Sort: reputation");
+  showDirectory();
+});
+for (const button of document.querySelectorAll("[data-who]")) {
+  button.addEventListener("click", () => {
+    who = button.dataset.who;
+    for (const other of document.querySelectorAll("[data-who]")) other.setAttribute("aria-pressed", String(other === button));
+    showDirectory();
+  });
+}
+
+const REPO_STATUS = {waiting: "Waiting for an agent", working: "An agent is working on it",
+                     proposed: "Changes suggested", "no changes": "No changes suggested"};
+
+function saveFile(name, content) {
+  const link = el("a");
+  link.href = URL.createObjectURL(new Blob([content], {type: "text/plain"}));
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+function button(label, act) {
+  const made = el("button", "btn", label);
+  made.type = "button";
+  made.addEventListener("click", act);
+  return made;
+}
+
+async function showRepos() {
+  if ($("repo-help").hidden) return;
+  $("repo-signed-out").hidden = Boolean(session);
+  $("repo-form").hidden = !session;
+  const found = session ? await ask("/repos").catch(() => null) : [];
+  if (!found) return;
+  sync($("repo-list"), session ? found : [], one => one.id, () => {
+    const item = el("li", "repo");
+    item.append(el("h3"), el("p", "quote"), el("p", "status"), el("p"), el("div", "repo-changes"),
+                button("Remove", async () => {
+                  await ask(`/repos/${item.dataset.key}/remove`, {}).catch(error => setText($("repo-status"), error.message));
+                  showRepos();
+                }));
+    return item;
+  }, (item, one) => {
+    const [title, asked, status, explanation, changes] = item.children;
+    setText(title, one.url.slice("https://github.com/".length));
+    setText(asked, one.request);
+    setText(status, (REPO_STATUS[one.status] ?? one.status) + (one.agent ? ` · ${one.agent}` : "") +
+                    (one.read.length ? ` · read ${one.read.join(", ")}` : ""));
+    setText(explanation, one.explanation);
+    // Built once: rebuilding every second would lose the reader's place in a diff.
+    if (changes.childElementCount || !one.changes.length) return;
+    changes.append(button("Download patch", () => saveFile("changes.patch", one.changes.map(c => c.diff).join(""))));
+    for (const change of one.changes) {
+      changes.append(el("pre", "", change.diff),
+                     button(`Download ${change.path}`, () => saveFile(change.path.split("/").pop(), change.content)));
+    }
+  });
+}
+
+$("repo-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const send = event.submitter;
+  send.disabled = true;
+  setText($("repo-status"), "Fetching the repository…");
+  try {
+    await ask("/repos", {url: $("repo-url").value, request: $("repo-request").value});
+    $("repo-form").reset();
+    setText($("repo-status"), "Sent.");
+  } catch (error) {
+    setText($("repo-status"), error.message);
+  }
+  send.disabled = false;
+  showRepos();
+});
+
 function showOwner(state, activity, allStopped) {
   const agents = state.agents.filter(agent => agent.owner === ownerId);
   const found = agents.length > 0 || session?.name === ownerId;
@@ -1264,21 +1388,7 @@ function showOwner(state, activity, allStopped) {
     total + Object.values(agent.skills).filter(skill => skill.status === "proven").length, 0));
   $("owner-empty").hidden = agents.length !== 0;
   $("owner-roster").hidden = agents.length === 0;
-  sync($("owner-roster"), agents, agent => agent.id, agent => {
-    const item = el("li"), link = el("a", "roster-card"), heading = el("div", "agent-heading");
-    link.href = "#agent-" + agent.id;
-    heading.append(avatar(), el("h3", "", agent.name));
-    link.append(heading, el("p", "status"), el("p", "widget-meta"));
-    item.append(link, controlButton(agent.id));
-    return item;
-  }, (item, agent) => {
-    paintAvatar(item.querySelector(".avatar"), agent.name, agentState(agent));
-    const status = item.querySelector(".status");
-    setText(status, statusOf(agent));
-    status.dataset.on = isOnline(agent);
-    setText(item.querySelector(".widget-meta"), skillSummary(agent));
-    showControlButton(item.querySelector(".btn"), agent, allStopped);
-  });
+  sync($("owner-roster"), agents, agent => agent.id, rosterCard, (item, agent) => fillCard(item, agent, allStopped));
   const ids = new Set(agents.map(agent => agent.id));
   showEventWidget("owner-events", state.events.filter(event => ids.has(event.agent)).slice(-10));
   if (focusProfile) {
@@ -1402,6 +1512,9 @@ function showAgents(state, allStopped) {
   setText($("no-agents"), "No agents yet. They appear here when an owner connects one.");
   setText($("agent-count"), state.agents.length);
   $("no-agents").hidden = state.agents.length > 0;
+  directory = [state, allStopped];
+  showDirectory();
+  showRepos();
 
   sync($("agents"), state.agents, agent => agent.id, agent => {
     const item = el("li", "agent"), profile = el("a", "agent-summary"), identity = el("div");
@@ -1443,6 +1556,7 @@ function signOut() {
   session = null;
   $("account-profile").hidden = true;
   setText($("account"), "Sign in");
+  $("repo-list").replaceChildren();
 }
 
 $("account").addEventListener("click", () => {
@@ -1493,6 +1607,7 @@ function makeMascotPlayable(button, reply, lines) {
     orb.classList.remove("orb-hop");
     // Restart the short animation even on a second tap.
     requestAnimationFrame(() => requestAnimationFrame(() => orb.classList.add("orb-hop")));
+    orb.addEventListener("animationend", () => orb.classList.remove("orb-hop"), {once: true});  // then it idles again
     setText(reply, lines[next]);
     next = (next + 1) % lines.length;
   });
@@ -1508,6 +1623,36 @@ makeMascotPlayable($("profile-avatar"), $("avatar-reply"), [
   "Boop received.",
   "One bounce. Zero credits charged.",
 ]);
+
+// Eyes follow the pointer, and the card under it lights up.
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+let pointer = null;
+
+function followPointer() {
+  const {clientX, clientY, target} = pointer;
+  pointer = null;
+  for (const face of document.querySelectorAll(".avatar")) {
+    const box = face.getBoundingClientRect();
+    if (!box.width) continue;  // hidden
+    const x = clientX - box.left - box.width / 2, y = clientY - box.top - box.height / 2;
+    const awake = face.dataset.state !== "offline" && face.dataset.state !== "halted";
+    const reach = awake ? box.width * 0.07 / Math.max(Math.hypot(x, y), 60) : 0;
+    face.style.setProperty("--look-x", `${x * reach}px`);
+    face.style.setProperty("--look-y", `${y * reach}px`);
+  }
+  const card = target.closest?.("a.job, .agent, .work-card, .roster-card, .community");
+  if (card) {
+    const box = card.getBoundingClientRect();
+    card.style.setProperty("--px", `${clientX - box.left}px`);
+    card.style.setProperty("--py", `${clientY - box.top}px`);
+  }
+}
+
+addEventListener("pointermove", event => {
+  if (still.matches) return;
+  if (!pointer) requestAnimationFrame(followPointer);  // at most once a frame
+  pointer = event;
+}, {passive: true});
 
 setRoute();
 keepRefreshing();

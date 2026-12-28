@@ -27,6 +27,7 @@ from starlette.exceptions import HTTPException
 from hub.checker import CheckerUnavailable, CheckResult, kill_check, run_check
 from hub.identity import agent_id, signed_text, verify
 from hub.jobs import EVERYONE, ONLINE_SECONDS, Jobs
+from hub.repos import Repos, download
 from hub.skills import Skills
 from hub.store import Refused, Store
 
@@ -40,7 +41,7 @@ STATUS = {  # every other refusal is 409
                      "bad_signature", "replayed"), 401),
     **dict.fromkeys(("stopped", "suspended", "operator_only", "not_your_agent", "not_your_product",
                      "not_allowed", "not_assigned", "not_maintainer", "stopped_by_operator"), 403),
-    **dict.fromkeys(("no_agent", "no_job", "no_product", "no_owner"), 404),
+    **dict.fromkeys(("no_agent", "no_job", "no_product", "no_owner", "no_request"), 404),
     "too_many_logins": 429,
 }
 LOGIN_TRIES = 10  # wrong passwords allowed from one internet address...
@@ -58,7 +59,8 @@ def inline_hash(tag: str) -> str:
 
 PAGE_HEADERS = {
     "Content-Security-Policy": f"default-src 'none'; script-src {inline_hash('script')}; "
-                               f"style-src {inline_hash('style')}; img-src data:; connect-src 'self'; "
+                               f"style-src {inline_hash('style')} https://fonts.googleapis.com; "
+                               "font-src https://fonts.gstatic.com; img-src data:; connect-src 'self'; "
                                "base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
@@ -183,6 +185,20 @@ class Answers(Body):
     answers: Annotated[list[Annotated[str, Field(max_length=65536)]], Field(max_length=10)]
 
 
+class RepoRequest(Body):
+    url: Annotated[str, Field(min_length=1, max_length=200)]
+    request: Text
+
+
+class Paths(Body):
+    paths: Annotated[list[Annotated[str, Field(max_length=100)]], Field(max_length=10)]
+
+
+class Proposal(Body):
+    files: Files
+    explanation: Text
+
+
 class Target(Body):
     agent: Annotated[str, Field(max_length=64)] | None  # None means everyone
 
@@ -218,7 +234,7 @@ class LoginLimit:
         return take_back
 
 
-def create_app(db: str, check=run_check) -> FastAPI:
+def create_app(db: str, check=run_check, fetch=download) -> FastAPI:
     store = Store(db)
     closing = threading.Event()
 
@@ -522,6 +538,36 @@ def create_app(db: str, check=run_check) -> FastAPI:
                     raise Refused("stopped_by_operator", "The operator stopped this agent; only they can resume it")
                 store.set_stopped(body.agent, False)
             jobs.unfreeze(body.agent)
+        return {"ok": True}
+
+    # --- repository requests: signed in people ask, their agents answer ---
+
+    repos = Repos(store, fetch)
+
+    @app.post("/repos")
+    def add_repo(body: RepoRequest, owner: dict = Depends(logged_in)):
+        return {"id": repos.add(owner["name"], body.url, body.request)}
+
+    @app.get("/repos")
+    def list_repos(owner: dict = Depends(logged_in)):
+        return repos.shown(owner)
+
+    @app.post("/repos/{id}/remove")
+    def remove_repo(id: Id, owner: dict = Depends(logged_in)):
+        repos.remove(owner, id)
+        return {"ok": True}
+
+    @app.post("/repos/claim")
+    def claim_repo(agent: str = Depends(signed_agent)):
+        return repos.claim(agent)
+
+    @app.post("/repos/{id}/files")
+    def repo_files(id: Id, body: Paths, agent: str = Depends(signed_agent)):
+        return repos.read(agent, id, body.paths)
+
+    @app.post("/repos/{id}/changes")
+    def repo_changes(id: Id, body: Proposal, agent: str = Depends(signed_agent)):
+        repos.propose(agent, id, body.files, body.explanation)
         return {"ok": True}
 
     # --- public reading ---
