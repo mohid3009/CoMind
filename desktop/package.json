@@ -1,0 +1,13 @@
+{
+  "name": "comind-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Connect your own model to a CoMind agent",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^45.8.2"
+  }
+}
