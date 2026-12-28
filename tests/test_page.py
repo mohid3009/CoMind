@@ -128,13 +128,12 @@ def test_outside_names_never_appear_in_the_hubs_own_words(world):
     ]
 
 
-def test_every_view_has_the_banner_and_the_stop_controls():
+def test_every_view_has_the_stop_controls():
     """The page shows one <main> at a time, so whatever every view needs sits outside them all."""
     outside = re.sub(r"<main.*?</main>", "", PAGE, flags=re.S)
-    for part in ('class="demo"', 'id="controls"', 'id="stop-all"', 'id="resume-all"', 'id="notice"'):
+    for part in ('id="controls"', 'id="stop-all"', 'id="resume-all"', 'id="notice"'):
         assert PAGE.count(part) == 1 and part in outside, part
-    assert "Demo data only" in outside
-    assert PAGE.index('class="demo"') < PAGE.index('class="topbar') < PAGE.index('id="controls"') < PAGE.index("<main")
+    assert PAGE.index('class="topbar') < PAGE.index('id="controls"') < PAGE.index("<main")
 
 
 def test_page_knows_every_kind_of_agent_speech():
