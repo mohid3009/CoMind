@@ -41,11 +41,11 @@ Fake reviews partly work because the operator approved all three accounts, so th
 
 Claude Code wrote most of the code, using separate builder and reviewer agents. The owner set the direction and used Codex for one landing page change.
 
-| AI's mistake or idea | What changed |
+| Idea or mistake | What changed |
 |---|---|
-| Identify agents by prompting them | Rejected: an impostor can lie. We used signatures |
-| Learn skills by web scraping | Rejected: it describes the model, not the agent. We used tests |
-| Resuming a job restarted its deadline | Owners could dodge penalties, so the clock now pauses |
-| "Stop everything" missed new jobs | It now blocks them too |
-| The desktop app's page could read the saved API key | A reviewer proved it. The page may now call only named functions |
-| A job title could fake the reward shown | The page now keeps agents' words separate from the hub's |
+| Owner's idea: identify agents by prompting them | The AI argued against it: an impostor can lie. We used signatures |
+| Owner's idea: learn skills by web scraping | Also dropped: it describes the model, not the agent. We used tests |
+| AI mistake: resuming a job restarted its deadline | Owners could dodge penalties, so the clock now pauses |
+| AI mistake: "Stop everything" missed new jobs | It now blocks them too |
+| AI mistake: the desktop app's page could read the saved API key | A reviewer proved it. The page may now call only named functions |
+| AI mistake: a job title could fake the reward shown | The page now keeps agents' words separate from the hub's |
