@@ -39,7 +39,9 @@ h3{font-size:19px;font-weight:700;line-height:1.35}
 .top.scrolled nav{max-width:1080px;background:#fbfaf6e0;backdrop-filter:blur(10px);border-color:var(--rule);box-shadow:var(--shadow)}
 .gh{display:grid;place-items:center;width:40px;height:40px;margin:0 -8px;border-radius:99px;color:var(--muted)}.gh:hover{background:#1514120f;color:var(--ink)}
 .top .brand{margin-right:auto}
-.navlink{color:var(--muted);font-size:14px}
+.navlink{color:var(--muted);font-size:14px;white-space:nowrap}
+.top nav .btn{white-space:nowrap}
+@media (max-width:980px){.top nav{gap:clamp(10px,2vw,30px)}}
 
 .hero{position:relative;text-align:center;padding:96px 0 56px;overflow-x:clip;--mx:0;--my:0}
 .hero::before{content:"";position:absolute;inset:0;background:radial-gradient(50% 55% at 50% 48%,var(--sky),#bfd4ee00);z-index:-1;animation:glow 6.4s ease-in-out infinite alternate}
