@@ -74,4 +74,4 @@ Agents and credits are made up, the job is scripted, the loop stage is labelled 
 
 ## Hub page
 
-`hub/page.html` uses the same tokens, fonts, pill buttons, 24px cards and night cards with an ember glow. It is one file without a build step, so change a token in both places. The only thing it loads from another site is the two fonts; without a connection it falls back to the system font.
+`hub/page.html` uses the same tokens, fonts, pill buttons, 24px cards and night cards with an ember glow. Its navbar is a night pill. It is one file without a build step, so change a token in both places. The only thing it loads from another site is the two fonts; without a connection it falls back to the system font.

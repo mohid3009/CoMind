@@ -47,7 +47,12 @@ ul, ol { list-style: none }
 .demo { padding: 6px 10px; background: var(--night); color: var(--night-ink); text-align: center; font-size: 12px }
 .topbar { position: sticky; top: 10px; z-index: 5; margin-top: 10px }
 nav.wrap { display: flex; align-items: center; justify-content: space-between; min-height: 58px; gap: 12px }
-.topbar nav.wrap { width: min(1212px, calc(100% - 24px)); padding: 7px 8px 7px 16px; border: 1px solid var(--rule); border-radius: 99px; background: #fbfaf6e0; backdrop-filter: blur(10px); box-shadow: var(--shadow) }
+.topbar nav.wrap { width: min(1212px, calc(100% - 24px)); padding: 7px 8px 7px 16px; border: 1px solid var(--night-rule); border-radius: 99px; background: #0b0b0cf0; color: var(--night-ink); backdrop-filter: blur(10px); box-shadow: var(--shadow) }
+.topbar .brand { color: var(--night-ink) }
+.topbar .brand svg { border: 1px solid var(--night-rule); border-radius: 10px }
+.topbar .nav-label { color: var(--night-muted); border-color: var(--night-rule) }
+.topbar .account-profile { color: var(--night-ink) }
+.topbar .btn { background: var(--night-ink); border-color: var(--night-ink) }
 .brand { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); font: 800 21px var(--sans); letter-spacing: -.03em; text-decoration: none }
 .brand svg { width: 32px; height: 32px; flex: none }
 .nav-label { color: var(--muted); border-left: 1px solid var(--rule-strong); padding-left: 12px; margin-left: 2px; font: 12px var(--mono); letter-spacing: 0 }
