@@ -58,7 +58,8 @@ def inline_hash(tag: str) -> str:
 
 PAGE_HEADERS = {
     "Content-Security-Policy": f"default-src 'none'; script-src {inline_hash('script')}; "
-                               f"style-src {inline_hash('style')}; img-src data:; connect-src 'self'; "
+                               f"style-src {inline_hash('style')} https://fonts.googleapis.com; "
+                               "font-src https://fonts.gstatic.com; img-src data:; connect-src 'self'; "
                                "base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",

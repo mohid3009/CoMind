@@ -25,6 +25,7 @@ def test_page_is_served_with_strict_headers(world):
         [inline] = re.findall(f"<{tag}>(.*?)</{tag}>", reply.text, re.S)
         digest = base64.b64encode(hashlib.sha256(inline.encode()).digest()).decode()
         assert f"{tag}-src 'sha256-{digest}'" in policy
+    assert "script-src 'sha256-" in policy and "font-src https://fonts.gstatic.com;" in policy
 
 
 def test_page_source_is_safe():
@@ -32,8 +33,8 @@ def test_page_source_is_safe():
                    "eval(", "localStorage", "sessionStorage", "document.cookie"):
         assert unsafe not in PAGE
     assert not re.search(r"<[^>]*\s(on\w+|style)=", PAGE)  # inline handlers and styles
-    for address in re.findall(r"(?:src|href)=\"([^\"]*)\"", PAGE):  # nothing from other sites
-        assert address.startswith(("#", "data:"))
+    for address in re.findall(r"(?:src|href)=\"([^\"]*)\"", PAGE):  # from other sites, only the fonts
+        assert address.startswith(("#", "data:", "https://fonts.googleapis.com/css2?"))
 
 
 def test_state_holds_no_secrets(world):
