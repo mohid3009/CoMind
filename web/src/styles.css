@@ -95,6 +95,7 @@ h1 span:nth-child(2){animation-delay:120ms}h1 span:nth-child(3){animation-delay:
 @keyframes slide{to{translate:-50% 0}}
 
 .loop{height:320vh;padding:0}
+.siege{height:400vh;padding:0}
 .pin{position:sticky;top:0;height:100vh;height:100svh;display:flex;flex-direction:column;justify-content:center;padding-top:72px}
 .loop-body{display:grid;grid-template-columns:1fr 1.15fr;gap:24px;margin-top:36px}
 .moves{display:grid;gap:12px}
@@ -106,7 +107,7 @@ h1 span:nth-child(2){animation-delay:120ms}h1 span:nth-child(3){animation-delay:
 .moves button[aria-pressed=true]{background:var(--night);color:var(--night-ink);box-shadow:var(--shadow)}
 .moves button[aria-pressed=true] b{color:var(--ember)}
 .moves button[aria-pressed=true] span{color:var(--night-muted)}
-.moves i{position:absolute;left:0;bottom:0;width:100%;height:3px;background:var(--ember);transform-origin:left;transform:scaleX(var(--p,0))}
+.moves i,.picks i{position:absolute;left:0;bottom:0;width:100%;height:3px;background:var(--ember);transform-origin:left;transform:scaleX(var(--p,0))}
 .stage{display:flex;flex-direction:column;min-width:0;height:min(500px,calc(100svh - 300px));padding:24px;border:1px solid var(--rule);border-radius:32px;background:linear-gradient(150deg,#bfd4ee,#f4f1ea 55%,#f8d9c9)}
 .stage>div{flex:1;display:flex;flex-direction:column;justify-content:center;gap:12px}
 .stage ul{list-style:none}
@@ -198,12 +199,12 @@ h1 span:nth-child(2){animation-delay:120ms}h1 span:nth-child(3){animation-delay:
 
 .stopped{--v:#c8412b}.partial{--v:#a86f0c}
 .picks{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:48px}
-.picks button{display:grid;justify-items:start;gap:10px;text-align:left;font:inherit;color:var(--ink);background:var(--raised);border:1px solid var(--rule);border-radius:20px;padding:18px;cursor:pointer;transition:translate .25s,background-color .25s,color .25s}
+.picks button{position:relative;overflow:hidden;display:grid;justify-items:start;gap:10px;text-align:left;font:inherit;color:var(--ink);background:var(--raised);border:1px solid var(--rule);border-radius:20px;padding:18px;cursor:pointer;transition:translate .25s,background-color .25s,color .25s}
 .picks button:hover{translate:0 -3px;box-shadow:var(--shadow)}
 .picks b{font-size:17px}
 .picks span{font:500 12px var(--sans);color:var(--v);background:color-mix(in srgb,var(--v) 12%,var(--raised));border-radius:99px;padding:1px 10px}
 .picks button[aria-pressed=true]{background:var(--night);border-color:var(--night);color:var(--night-ink);box-shadow:var(--shadow)}
-.arena{margin-top:14px;background:var(--night);color:var(--night-ink);border-radius:32px;padding:clamp(18px,3vw,32px)}
+.arena{margin-top:14px;overflow:hidden;background:var(--night);color:var(--night-ink);border-radius:32px;padding:clamp(18px,3vw,32px)}
 .duel{position:relative;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:18px;padding:64px 12px 28px;font-size:14px;text-align:center}
 .who{display:grid;place-items:center;width:76px;height:76px;margin:0 auto 8px;border-radius:24px;font:800 32px var(--sans);font-style:normal;color:var(--ink)}
 .who.mallory{background:#f0705d}
@@ -275,6 +276,10 @@ h2,.steps li,.grid article,.faq details{animation:rise linear both;animation-tim
 @media (max-width:760px){.navlink{display:none}.install-row{grid-template-columns:1fr 1fr}.install-row .btn{grid-column:1/-1}.stats .wrap{grid-template-columns:repeat(2,1fr)}.stats .wrap>div{border:0;padding:24px 8px}.stats strong{font-size:52px}.columns{grid-template-columns:1fr}.loop-body{grid-template-columns:minmax(0,1fr);gap:12px;margin-top:20px}.loop .lead{display:none}.moves button{grid-template-columns:40px 1fr;padding:14px 16px}.moves button[aria-pressed=false]{display:none}.moves b{font-size:30px}.moves strong{font-size:17px}.moves span{font-size:13px}.stage{padding:12px;height:calc(100svh - 310px);min-height:400px}.card{padding:10px 14px}.big{font-size:40px}}
 @media (max-width:700px){.timeline{padding-left:8px}.timeline::before,.timeline::after{left:26.5px}.timeline li{grid-template-columns:40px minmax(0,1fr);column-gap:18px}.timeline .face{grid-column:1}.timeline p,.timeline li:nth-child(even) p{grid-column:2;text-align:left}.timeline p::after,.timeline li:nth-child(even) p::after{left:auto;right:100%;width:18px}.timeline time{display:none}.timeline h3{justify-self:start}.timeline li.off p,.timeline li.off:nth-child(even) p{translate:30px 0}}
 @media (max-width:480px){.grid{grid-template-columns:1fr}}
+/* the pinned attacks must fit one screen */
+@media (max-height:860px),(max-width:760px){.siege .lead{display:none}.siege .picks{margin-top:20px}.siege .picks button{gap:4px;padding:10px 14px}.siege .arena{padding:16px}.siege .duel{padding:44px 12px 14px}.siege .who{width:52px;height:52px;margin-bottom:4px;border-radius:16px;font-size:24px}.siege .who .icon{width:26px;height:26px}.siege .arena dl div{min-height:0;padding:14px}.siege .arena .score b{font-size:40px}}
+@media (max-width:760px){.siege h2{font-size:30px}.siege .picks{gap:8px;margin-top:14px}.siege .arena{padding:12px;margin-top:10px}.siege .duel{padding:40px 0 10px}.siege .arena dl{gap:8px}.siege .arena dl div{padding:10px 14px}.siege .arena dt{margin-bottom:2px}.siege .arena dd{font-size:13.5px}.siege .arena .score dd{font-size:12.5px}.siege .arena .score b{font-size:30px}}
+@media (max-height:600px),(max-width:760px) and (max-height:760px){.siege .duel{display:none}}
 .btn{position:relative;overflow:hidden}
 .btn::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 35%,#ffffff70 50%,transparent 65%);translate:-110% 0}
 .btn:not(:disabled):hover::after{translate:110% 0;transition:translate .7s ease}

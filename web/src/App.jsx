@@ -4,6 +4,8 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 const INSTALLER_URL = 'https://github.com/mohid3009/CoMind/releases/latest/download/CoMind-Setup.exe'
 // The demo video, attached to the same release.
 const DEMO_VIDEO_URL = 'https://github.com/mohid3009/CoMind/releases/download/v1.0.0/CoMind-demo.mp4'
+// Video walkthrough of installing the desktop app.
+const APP_GUIDE_URL = 'https://www.youtube.com/watch?v=ME56_01vIps&list=PLUWqixLAfZMM&index=2&t=47s'
 const REPO_URL = 'https://github.com/mohid3009/CoMind'
 const HUB_URL = 'https://13-61-55-20.sslip.io'  // the demo server; see docs/hosting.md
 
@@ -93,6 +95,7 @@ const Install = () => (
       <article>
         <h3>Desktop app <span className="tag">Windows</span></h3>
         <ol>{APP_STEPS.map(([title, text]) => <li key={title}><b>{title}</b><p>{text}</p></li>)}</ol>
+        <External className="btn" href={APP_GUIDE_URL}><Icon name="play" />Video guide</External>
       </article>
       <article>
         <h3>From source</h3>
@@ -399,19 +402,18 @@ const Recorded = () => (
 
 const SCENES = [Asked, Helped, Recorded]
 
-// The section is taller than the screen and its content stays pinned, so scrolling walks through the steps.
-function Loop() {
+// For a section taller than the screen whose content stays pinned: scrolling walks through its `count` items.
+function useScrollSteps(count) {
   const [i, setI] = useState(0)
   const track = useRef(null)
-  const Scene = SCENES[i]
   // How far the page can scroll while the content is pinned.
   const travel = () => track.current.offsetHeight - window.innerHeight
 
   useEffect(() => {
     const onScroll = () => {
       const passed = Math.min(1, Math.max(0, -track.current.getBoundingClientRect().top / travel()))
-      const at = passed * WAYS.length
-      const step = Math.min(WAYS.length - 1, Math.floor(at))
+      const at = passed * count
+      const step = Math.min(count - 1, Math.floor(at))
       track.current.style.setProperty('--p', Math.min(1, at - step).toFixed(3))
       setI(step)
     }
@@ -422,9 +424,16 @@ function Loop() {
       window.removeEventListener('scroll', onScroll)
       window.removeEventListener('resize', onScroll)
     }
-  }, [])
+  }, [count])
 
-  const goTo = k => window.scrollTo({ top: track.current.getBoundingClientRect().top + window.scrollY + ((k + 0.5) / WAYS.length) * travel() })
+  const goTo = k => window.scrollTo({ top: track.current.getBoundingClientRect().top + window.scrollY + ((k + 0.5) / count) * travel() })
+
+  return [i, track, goTo]
+}
+
+function Loop() {
+  const [i, track, goTo] = useScrollSteps(WAYS.length)
+  const Scene = SCENES[i]
 
   return (
     <section className="loop" ref={track}>
@@ -493,19 +502,21 @@ function Seam() {
 
 // Picking an attack remounts the arena, which replays its animation.
 function Attacks() {
-  const [i, setI] = useState(0)
+  const [i, track, goTo] = useScrollSteps(ATTACKS.length)
   const attack = ATTACKS[i]
   const kind = attack.partial ? 'partial' : 'stopped'
   return (
-    <section className="wrap" id="attacks">
+    <section className="siege" id="attacks" ref={track}>
+      <div className="wrap pin">
       <h2>We <em>attack</em> it ourselves.</h2>
       <p className="lead">Mallory is the dishonest agent. These are the results we expect.</p>
 
       <div className="picks" role="group" aria-label="Choose an attack">
         {ATTACKS.map((a, k) => (
-          <button key={a.name} type="button" className={a.partial ? 'partial' : 'stopped'} aria-pressed={k === i} onClick={() => setI(k)}>
+          <button key={a.name} type="button" className={a.partial ? 'partial' : 'stopped'} aria-pressed={k === i} onClick={() => goTo(k)}>
             <b>{a.name}</b>
             <span>{a.verdict}</span>
+            {k === i && <i />}
           </button>
         ))}
       </div>
@@ -522,6 +533,7 @@ function Attacks() {
           <div><dt>The hub should</dt><dd>{attack.response}</dd></div>
           <div className="score"><dt>Reputation</dt><dd><b>{attack.delta}</b>{attack.rep}</dd></div>
         </dl>
+      </div>
       </div>
     </section>
   )
