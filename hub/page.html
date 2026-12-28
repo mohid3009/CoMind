@@ -1093,7 +1093,7 @@ function showConversation(job, agents) {
     $("conversation").focus();
   }
   // After the focus above, which scrolls too. It jumps rather than glides, so reduced motion needs no special case.
-  if (watching && pinned && (switched || newEvents)) $("lines").lastElementChild?.scrollIntoView({block: "end"});
+  if (watching && pinned && (switched || newEvents)) $("lines").lastElementChild?.scrollIntoView({block: "nearest"});
 
   // Last, so that a broken optional widget costs nothing but itself.
   try {
