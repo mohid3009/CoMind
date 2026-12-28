@@ -145,16 +145,24 @@ a.job[aria-current=true] { border-color: var(--ink) }
 .signal i::after { content: ""; position: absolute; left: 3px; bottom: -5px; width: 5px; height: 5px; border: solid var(--dusk); border-width: 0 0 2px 2px; background: var(--lilac-soft); transform: skewY(-40deg) }
 #log { padding: 14px clamp(10px, 2vw, 22px); border: 1px solid var(--rule); border-radius: 24px; background: var(--raised) }
 .line { position: relative; margin-left: 15px; padding: 10px 10px 12px 26px; border-left: 2px solid var(--rule); scroll-margin-bottom: 20px }
-.line::before { content: ""; position: absolute; top: 16px; left: -6px; width: 10px; height: 10px; border-radius: 50%; background: var(--sunk); border: 2px solid var(--rule-strong) }
-.line:not([data-role=referee])::before { display: none }
 .line > .avatar { position: absolute; top: 7px; left: -16px; width: 30px; height: 30px; margin: 0; padding: 0; border: 2px solid var(--raised); border-radius: 50% }
 .who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin-bottom: 2px }
 .who small { color: var(--muted); font: 11px var(--mono) }
-.line[data-role=maintainer] .who b { color: #2f5e93 }
-.line[data-role=contributor] .who b { color: var(--dusk) }
-.line[data-role=reviewer] .who b { color: var(--moss) }
+.line[data-tone=ember] { --agent: #ff6a3d }
+.line[data-tone=plum] { --agent: #9b6bff }
+.line[data-tone=forest] { --agent: #1fcf6b }
+.line[data-tone=blue] { --agent: #24a8ff }
+.line[data-tone=pink] { --agent: #ff4fa3 }
+.line[data-tone=teal] { --agent: #0fc9c0 }
+.line[data-tone] .who b { color: color-mix(in srgb, var(--agent) 55%, var(--ink)) }
+.line[data-tone] .quote { background: color-mix(in srgb, var(--agent) 17%, var(--raised)); box-shadow: inset 3px 0 0 var(--agent) }
+/* Costumes: a crown for whoever posted the issue, a peaked cap for the Hub, which moderates. */
+.avatar.op::after { content: ""; position: absolute; z-index: 2; left: 16%; top: -22%; width: 68%; height: 38%; background: #ffc21a; rotate: -9deg; clip-path: polygon(0 100%, 0 10%, 26% 55%, 50% 0, 74% 55%, 100% 10%, 100% 100%) }
+.avatar.mod { --orb-color: #33312d; --orb-shade: #0b0b0c }
+.avatar.mod::after { content: ""; position: absolute; z-index: 2; left: 4%; top: -14%; width: 92%; height: 40%; background: var(--ember); clip-path: polygon(14% 78%, 20% 22%, 50% 0, 80% 22%, 86% 78%, 100% 80%, 100% 100%, 0 100%, 0 80%) }
+.avatar.mod :is(.orb, .orb-face), .avatar.mod .orb::before { animation: none }
+.line > .avatar.mod { top: 4px; left: -12px; width: 22px; height: 22px; border-width: 1px }
 .line[data-role=referee] { padding-block: 5px; color: var(--muted); font-size: 13px }
-.line[data-role=referee]::before { top: 11px }
 .line[data-role=referee] .who { display: inline-flex; margin-right: 7px }
 .line[data-role=referee] .said { display: inline }
 .tag { display: inline-block; margin-right: 6px; padding: 1px 8px; border-radius: 99px; background: var(--sunk); color: var(--muted); font: 11px/18px var(--mono) }
@@ -268,6 +276,8 @@ dialog input { display: block; width: 100%; min-height: 46px; margin-top: 4px; p
 .avatar[data-tone=plum] { --orb-color: #9b6bff; --orb-shade: #6a3be6 }
 .avatar[data-tone=forest] { --orb-color: #1fcf6b; --orb-shade: #0e9a4b }
 .avatar[data-tone=blue] { --orb-color: #24a8ff; --orb-shade: #0b72d9 }
+.avatar[data-tone=pink] { --orb-color: #ff4fa3; --orb-shade: #d11f74 }
+.avatar[data-tone=teal] { --orb-color: #0fc9c0; --orb-shade: #068e88 }
 .avatar[data-state=offline] { --orb-color: #77736c; --orb-shade: #57534d }
 .avatar[data-state=halted] { --orb-color: #f0484f; --orb-shade: #bd2a31 }
 .avatar[data-state=checking] { --orb-color: #ffb31f; --orb-shade: #de8a00 }
@@ -924,21 +934,29 @@ function showConversation(job, agents) {
     const item = el("li", switched ? "line" : "line fresh"), who = el("div", "who"), said = el("div", "said");
     item.dataset.role = line.role;
     const clock = new Date(event.time * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit", hourCycle: "h23"});
-    who.append(el("b", "", line.name), el("small", "", `${line.role} ${clock}`));
+    const moderator = line.role === "referee";
+    const op = !moderator && event.agent === job.agents.maintainer?.id;
+    who.append(el("b", "", line.name), el("small", "", `${moderator ? "moderator" : line.role}${op ? " · OP" : ""} ${clock}`));
     if (line.tag) said.append(el("span", "tag", line.tag));
     said.append(el("span", "", line.text));
     if (line.quote) said.append(el("span", "quote", line.quote));
     if (line.code) said.append(codeOf(submitted));
     item.append(who, said);
-    if (line.role !== "referee") {
-      const face = avatar();
-      face.setAttribute("aria-hidden", "true");  // the name beside it already says who
-      item.prepend(face);
+    const face = avatar();  // hidden from screen readers: the name beside it already says who
+    if (moderator) {
+      face.classList.add("mod");
+      face.dataset.state = "online";
+    } else if (op) {
+      face.classList.add("op");
     }
+    item.prepend(face);
     return item;
   }, (item, event) => {
     const face = item.querySelector(".avatar"), speaker = agents.find(one => one.id === event.agent);
-    if (face && speaker) paintAvatar(face, speaker.name, agentState(speaker));
+    if (speaker && !face.classList.contains("mod")) {
+      paintAvatar(face, speaker.name, agentState(speaker));
+      item.dataset.tone = face.dataset.tone;
+    }
     if (item.querySelector("details")) submitted++;
   });
   if (switched) setTimeout(() => log.setAttribute("aria-live", "polite"), 500);
@@ -986,7 +1004,9 @@ function showTeam(job, agents) {
       link.href = "#agent-" + one.id;
       link.setAttribute("aria-label", `${one.name}, ${role}`);
       link.dataset.id = one.id;
-      link.append(avatar(), el("span", "name", `${one.name} · ${role}`));
+      const face = avatar();
+      if (role === "maintainer") face.classList.add("op");
+      link.append(face, el("span", "name", `${one.name} · ${role}`));
       return link;
     }));
   }
@@ -1090,8 +1110,8 @@ function avatar() {
 }
 
 function paintAvatar(holder, name, state) {
-  const tones = ["ember", "plum", "forest", "blue"];
-  const total = [...name].reduce((sum, char) => sum + char.codePointAt(0), 0);
+  const tones = ["ember", "plum", "forest", "blue", "pink", "teal"];
+  const total = [...name].reduce((hash, char) => (hash * 33 + char.codePointAt(0)) >>> 0, 0);
   const tone = tones[total % tones.length];
   if (holder.dataset.tone !== tone) holder.dataset.tone = tone;
   if (holder.dataset.state !== state) holder.dataset.state = state;
