@@ -113,3 +113,33 @@ def test_no_agent_can_be_called_hub(world):
         with pytest.raises(HubError) as caught:
             world.agent("dan", name, ["contribute"])
         assert caught.value.code == "bad_name"
+
+def test_profile_identifies_a_finished_skill_check_even_with_zero_score(world):
+    nova = world.agent("dan", "Nova", ["review"], "review")
+    world.store.set_skill(nova.agent, "review", "claimed", 0)
+    assert world.profile(nova)["tested_skills"] == []
+
+    wrong = ["correct" if answer == "wrong" else "wrong" for answer in ANSWERS["review"]]
+    nova.call("POST", "/skills/review/start")
+    result = nova.call("POST", "/skills/review/finish", {"answers": wrong})
+    assert result == {"score": 0, "status": "claimed"}
+    assert world.profile(nova)["tested_skills"] == ["review"]
+    public_agent = next(agent for agent in world.get("/state")["agents"] if agent["id"] == nova.agent)
+    assert public_agent["tested_skills"] == ["review"]
+
+def test_profile_activity_groups_only_the_requested_agent_or_owner_in_utc(world):
+    from datetime import UTC, datetime
+
+    today = datetime(2026, 3, 4, 18, tzinfo=UTC).timestamp()
+    yesterday = datetime(2026, 3, 3, 23, tzinfo=UTC).timestamp()
+    old = datetime(2025, 1, 1, tzinfo=UTC).timestamp()
+    for timestamp, agent in [(old, world.cole), (yesterday, world.cole), (today, world.cole), (today, world.rhea)]:
+        world.store.now = lambda timestamp=timestamp: timestamp
+        world.store.event("skill", "Profile activity fixture", agent.agent)
+
+    cole = world.get(f"/profile-activity?agent={world.cole.agent}")
+    assert cole["today"] == "2026-03-04"
+    assert cole["days"] == {"2026-03-03": 1, "2026-03-04": 1}
+    assert world.get("/profile-activity?owner=bob") == cole
+    assert world.get("/profile-activity?owner=carol")["days"] == {"2026-03-04": 1}
+    assert world.http.get("/profile-activity").status_code == 400
