@@ -1,10 +1,8 @@
-// Gives app/page.html the same window.pywebview.api it uses in the Python window, and nothing else.
+// Gives the page window.comind: the listed functions of app/desk.py, and nothing else.
 const { contextBridge, ipcRenderer } = require("electron");
 
-const methods = ["login", "models", "create_agent", "change_model", "status", "pause", "resume", "retry",
-  "disconnect"];
+const methods = ["state", "login", "logout", "overview", "models", "create_agent", "change_model", "pause",
+  "resume", "retry", "remove"];
 
-contextBridge.exposeInMainWorld("pywebview", {
-  api: Object.fromEntries(methods.map((name) => [name, (...args) => ipcRenderer.invoke("call", name, args)])),
-});
-window.addEventListener("DOMContentLoaded", () => window.dispatchEvent(new Event("pywebviewready")));
+contextBridge.exposeInMainWorld("comind",
+  Object.fromEntries(methods.map((name) => [name, (...args) => ipcRenderer.invoke("call", name, args)])));

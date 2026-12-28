@@ -1,4 +1,4 @@
-// The Electron window. It shows app/page.html, and passes the page's calls to app/bridge.py, which holds
+// The Electron window. It shows ui/index.html, and passes the page's calls to app/bridge.py, which holds
 // the keys and runs the agent. The page gets no Node, no files and no other addresses.
 const { app, BrowserWindow, dialog, ipcMain } = require("electron");
 const { spawn } = require("child_process");
@@ -8,9 +8,9 @@ const readline = require("readline");
 const { pathToFileURL } = require("url");
 
 const root = path.join(__dirname, "..");
-const page = path.join(root, "app", "page.html");
-const methods = ["login", "models", "create_agent", "change_model", "status", "pause", "resume", "retry",
-  "disconnect"];
+const page = path.join(__dirname, "ui", "index.html");
+const methods = ["state", "login", "logout", "overview", "models", "create_agent", "change_model", "pause",
+  "resume", "retry", "remove"];
 const waiting = new Map();
 let python, next = 0, window;
 
@@ -53,7 +53,7 @@ function ask(method, args = []) {
 
 function open() {
   window = new BrowserWindow({
-    title: "CoMind", width: 960, height: 760, minWidth: 400, minHeight: 500, backgroundColor: "#F4F1EA",
+    title: "CoMind", width: 1200, height: 820, minWidth: 420, minHeight: 560, backgroundColor: "#0b0b0c",
     autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, sandbox: true,
       nodeIntegration: false },

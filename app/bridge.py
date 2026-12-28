@@ -7,7 +7,7 @@ import json
 import sys
 import threading
 
-from app.main import PAGE_MAY_CALL, AppApi
+from app.desk import MAY_CALL, Desk
 
 
 def serve(app, requests, replies) -> None:
@@ -20,7 +20,7 @@ def serve(app, requests, replies) -> None:
             number, method = request["id"], request["method"]
             if method == "busy":
                 result = app._busy()
-            elif method in PAGE_MAY_CALL:
+            elif method in MAY_CALL:
                 result = getattr(app, method)(*request.get("args", []))
             else:
                 raise ValueError("no such function")
@@ -37,7 +37,7 @@ def serve(app, requests, replies) -> None:
 
 def main() -> None:
     replies, sys.stdout = sys.stdout, sys.stderr  # nothing else may write into the replies
-    app = AppApi()
+    app = Desk()
     try:
         serve(app, sys.stdin, replies)
     finally:

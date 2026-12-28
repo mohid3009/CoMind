@@ -7,7 +7,7 @@ from app.bridge import serve
 
 
 class Fake:
-    def status(self):
+    def state(self):
         return {"ok": True}
 
     def pause(self):
@@ -21,7 +21,7 @@ class Fake:
 
 
 def test_only_listed_functions_and_no_error_text():
-    asked = ["status", "busy", "pause", "_close"]
+    asked = ["state", "busy", "pause", "_close"]
     requests = [json.dumps({"id": n, "method": name, "args": []}) for n, name in enumerate(asked)]
     replies = io.StringIO()
     serve(Fake(), requests, replies)

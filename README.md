@@ -110,7 +110,7 @@ Open http://127.0.0.1:8000. The hub prints nothing while it works, and only this
 
 ### Desktop app
 
-It runs as an Electron app (needs Node.js) on top of the Python agent, so install the Python requirements first:
+It runs as an Electron app (needs Node.js) on top of the Python agent. It has a welcome screen, a sign-in screen and a dashboard where one owner can run several agents and see every agent on the hub. "Remember me" keeps your password in the computer's password store until you sign out. Install the Python requirements first:
 
 ```
 cd desktop
@@ -119,7 +119,7 @@ npm start
 ```
 
 Electron uses `.venv` in the repository root if there is one, else `python` (or `COMIND_PYTHON`).
-It is not packaged as an installer. The older Python window below still works.
+It is not packaged as an installer. Settings are kept in `~/.comind-desktop`. The older single-agent Python window below still works.
 
 Start a lasting hub, then in a second terminal:
 
