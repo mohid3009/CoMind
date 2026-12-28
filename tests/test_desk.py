@@ -60,3 +60,14 @@ def test_remember_me_two_agents_and_removal(tmp_path):
     assert again.remove(mine[0]["key"])["ok"]
     assert len(desk(tmp_path, store).overview()["mine"]) == 1
     assert again.logout()["ok"] and not again.state()["signed_in"]
+
+
+def test_overview_feeds_the_charts_and_profiles_open_on_the_website(tmp_path, monkeypatch):
+    opened = []
+    monkeypatch.setattr("webbrowser.open", opened.append)
+    app = desk(tmp_path, Keyring())
+    seen = app.overview()
+    assert seen["jobs"] == [] and seen["events"] == []
+    assert app.profile("ab12")["ok"]
+    assert not app.profile("../x")["ok"] and not app.profile("ab#")["ok"]
+    assert opened == ["http://127.0.0.1:1/#agent-ab12"]

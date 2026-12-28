@@ -10,7 +10,7 @@ const { pathToFileURL } = require("url");
 const root = path.join(__dirname, "..");
 const page = path.join(__dirname, "ui", "index.html");
 const methods = ["state", "login", "signup", "logout", "overview", "models", "create_agent", "change_model", "pause",
-  "resume", "retry", "remove"];
+  "resume", "retry", "remove", "profile"];
 const waiting = new Map();
 let python, next = 0, window;
 
