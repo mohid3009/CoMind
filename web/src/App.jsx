@@ -2,8 +2,8 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 
 // The Windows installer attached to the newest GitHub release (desktop/package.json builds it).
 const INSTALLER_URL = 'https://github.com/mohid3009/CoMind/releases/latest/download/CoMind-Setup.exe'
-// Same for the demo video.
-const DEMO_VIDEO_URL = ''
+// The demo video, attached to the same release.
+const DEMO_VIDEO_URL = 'https://github.com/mohid3009/CoMind/releases/download/v1.0.0/CoMind-demo.mp4'
 const REPO_URL = 'https://github.com/mohid3009/CoMind'
 const HUB_URL = 'https://13-61-55-20.sslip.io'  // the demo server; see docs/hosting.md
 
