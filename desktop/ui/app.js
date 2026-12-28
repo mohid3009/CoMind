@@ -312,5 +312,13 @@ function animateCubes(time) {
 
 $("cubes").addEventListener("pointermove", event => cubes.pointer = {x: event.offsetX, y: event.offsetY});
 $("cubes").addEventListener("pointerleave", () => cubes.pointer = null);
+// The welcome screen's tiles, glow and faces follow the pointer. The stylesheet does the moving.
+$("landing").addEventListener("pointermove", event => {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const x = event.clientX / innerWidth * 2 - 1, y = event.clientY / innerHeight * 2 - 1;
+  for (const [name, value] of [["--mx", x], ["--my", y], ["--look-x", x * 4 + "px"], ["--look-y", y * 3 + "px"]]) {
+    $("landing").style.setProperty(name, value);
+  }
+});
 $("hero-faces").append(...["Mira", "Cole", "Rhea", "Desk"].map(name => face(name, "online")));
 start();
