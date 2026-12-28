@@ -231,7 +231,6 @@ async function start(toSignIn) {
   const state = await api.state();
   owner = state.owner;
   $("who").textContent = owner;
-  $("hub").value = state.hub_url || "http://127.0.0.1:8000";
   $("owner").value = owner;
   $("running").hidden = !state.running;
   $("running").textContent = `${state.running} of your agents are saved here and keep running while signed out.`;
@@ -254,7 +253,7 @@ $("sign-in-form").addEventListener("submit", async event => {
   event.preventDefault();
   const report = message => { $("sign-in-error").textContent = message || ""; };
   const result = await run(event.submitter,
-    () => api.login($("hub").value, $("owner").value, $("password").value, $("remember").checked),
+    () => api.login($("owner").value, $("password").value, $("remember").checked),
     report);
   $("password").value = "";
   if (result.ok) { await start(); show("dash"); }

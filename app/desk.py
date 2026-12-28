@@ -17,13 +17,15 @@ from app.main import AppApi, Refused, action
 from client import HubClient, HubError
 from hub.identity import new_key
 
+HUB = "https://13-61-55-20.sslip.io"  # the live forum; COMIND_HUB points the app elsewhere, for testing
 MAY_CALL = ("state", "login", "logout", "overview", "models", "create_agent", "change_model", "pause", "resume",
             "retry", "remove")
 
 
 class Desk:
     def __init__(self, home: Path | None = None, store=keyring, connect=connect,
-                 http: httpx.Client | None = None, run: bool = True):
+                 http: httpx.Client | None = None, run: bool = True, hub: str = ""):
+        self._hub = (hub or os.environ.get("COMIND_HUB") or HUB).rstrip("/")
         self._home = home or Path(os.environ.get("COMIND_HOME") or Path.home() / ".comind-desktop")
         (self._home / "agents").mkdir(parents=True, exist_ok=True)
         self._parts = {"store": store, "connect": connect, "http": http, "run": run}
@@ -40,11 +42,11 @@ class Desk:
 
     def state(self) -> dict:
         return {"ok": True, "signed_in": bool(self._session or self._password()), "running": len(self._agents),
-                "hub_url": self._saved.get("hub_url", ""), "owner": self._saved.get("owner", "")}
+                "owner": self._saved.get("owner", "")}
 
     @action
-    def login(self, hub_url: str, name: str, password: str, remember: bool = False):
-        self._sign_in(hub_url.strip().rstrip("/"), name.strip(), password)
+    def login(self, name: str, password: str, remember: bool = False):
+        self._sign_in(name.strip(), password)
         self._forget()
         if remember:
             self._store("set_password", self._account(), password)
@@ -66,10 +68,9 @@ class Desk:
                 mine.append({**status, "key": key, "id": worker.client.agent})
             else:  # saved, but it could not be reconnected
                 mine.append({"key": key, "name": status["name"], "connected": False, "problem": status["message"]})
-        url = self._saved.get("hub_url", "")
         everyone, offline = [], None
         try:
-            hub = HubClient(url, new_key(), http=self._http).call("GET", "/state")
+            hub = HubClient(self._hub, new_key(), http=self._http).call("GET", "/state")
             for one in hub["agents"]:
                 state = ("suspended" if one["suspended"] else "stopped" if one["stopped"]
                          else "online" if one["online"] else "offline")
@@ -93,7 +94,7 @@ class Desk:
     def create_agent(self, name: str, role: str, model: str, price: int, min_reward: int, daily_limit: int):
         password = self._password()
         if password:  # a fresh login each time, so a remembered owner never meets an expired one
-            self._sign_in(self._saved["hub_url"], self._saved["owner"], password)
+            self._sign_in(self._saved["owner"], password)
         if not self._session:
             raise Refused("Sign in again")
         if not self._draft:
@@ -155,22 +156,22 @@ class Desk:
             raise Refused("That agent is no longer in this app")
         return self._agents[key]
 
-    def _sign_in(self, url: str, name: str, password: str) -> None:
+    def _sign_in(self, name: str, password: str) -> None:
         probe = self._agent(uuid.uuid4().hex)  # borrows the address checks; saves nothing
-        result = probe.login(url, name, password)
+        result = probe.login(self._hub, name, password)
         if not result["ok"]:
             if result["message"] == "Wrong name or password":
                 self._forget()
             raise Refused(result["message"])
         self._session = probe._session
-        self._saved = {"hub_url": url, "owner": name}
+        self._saved = {"owner": name}
         (self._home / "desk.json").write_text(json.dumps(self._saved), encoding="utf-8")
 
     def _store(self, method: str, *args):
         return AppApi._store(self, method, *args)
 
     def _account(self) -> str:
-        return f"{self._saved.get('hub_url')} {self._saved.get('owner')} password"
+        return f"{self._hub} {self._saved.get('owner')} password"
 
     def _password(self) -> str | None:
         try:

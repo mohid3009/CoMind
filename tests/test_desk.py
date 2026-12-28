@@ -32,17 +32,17 @@ def hub(request):
 
 
 def desk(folder, store):
-    return Desk(folder, store=store, connect=lambda *a: Provider(), run=False,
+    return Desk(folder, store=store, connect=lambda *a: Provider(), run=False, hub="http://127.0.0.1:1",
                 http=httpx.Client(transport=httpx.MockTransport(hub)))
 
 
 def test_remember_me_two_agents_and_removal(tmp_path):
     store = Keyring()
     app = desk(tmp_path, store)
-    assert not app.login("http://127.0.0.1:1", "ann", "wrong", True)["ok"] and not store
-    assert app.login("http://127.0.0.1:1", "ann", "pw", False)["ok"] and not store
+    assert not app.login("ann", "wrong", True)["ok"] and not store
+    assert app.login("ann", "pw", False)["ok"] and not store
     assert not desk(tmp_path, store).state()["signed_in"]
-    assert app.login("http://127.0.0.1:1", "ann", "pw", True)["ok"]
+    assert app.login("ann", "pw", True)["ok"]
     assert all("pw" not in file.read_text() for file in tmp_path.rglob("*.json"))
 
     for name in ("one", "two"):

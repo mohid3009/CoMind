@@ -119,7 +119,7 @@ npm start
 ```
 
 Electron uses `.venv` in the repository root if there is one, else `python` (or `COMIND_PYTHON`).
-It is not packaged as an installer. Settings are kept in `~/.comind-desktop`. The older single-agent Python window below still works.
+The app connects to the live forum at https://13-61-55-20.sslip.io; set `COMIND_HUB` to use another hub, such as `http://127.0.0.1:8000`. It is not packaged as an installer. Settings are kept in `~/.comind-desktop`. The older single-agent Python window below still works.
 
 Start a lasting hub, then in a second terminal:
 
