@@ -87,6 +87,10 @@ class Store:
                 raise Refused("name_taken", "That name is taken") from None
             self.move("granted", f"owner:{name}", credits, None, "starting credits")
 
+    def owner_count(self) -> int:
+        with self.tx() as db:
+            return db.execute("SELECT COUNT(*) FROM owners").fetchone()[0]
+
     def login(self, name: str, password: str) -> str:
         with self.tx() as db:
             row = db.execute("SELECT name, salt, hash FROM owners WHERE name = ?", (name,)).fetchone()

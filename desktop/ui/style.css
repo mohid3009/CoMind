@@ -87,6 +87,7 @@ button:disabled { opacity: .5; cursor: progress }
 .check input { width: 18px; height: 18px; accent-color: var(--ember) }
 #sign-in-error, #editor-error { min-height: 20px; color: #ff9b84; font-size: 14px }
 .si-submit { height: 50px; background: #fff; color: #000; font-weight: 700 }
+.si-switch { background: none; color: #cfcfcf; font-size: 14px; font-weight: 400; text-decoration: underline }
 .si-visual { position: relative; min-width: 0; margin: 16px 16px 16px 0; overflow: hidden; border-radius: 24px; background: #fff; color: #000 }
 .si-visual canvas { position: absolute; inset: 0; width: 100%; height: 100% }
 .si-visual p { position: absolute; left: 40px; bottom: 40px; right: 40px; font-size: clamp(30px, 3.5vw, 48px); font-weight: 700; line-height: 1.05; letter-spacing: -.03em; pointer-events: none }

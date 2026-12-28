@@ -18,7 +18,7 @@ from client import HubClient, HubError
 from hub.identity import new_key
 
 HUB = "https://13-61-55-20.sslip.io"  # the live forum; COMIND_HUB points the app elsewhere, for testing
-MAY_CALL = ("state", "login", "logout", "overview", "models", "create_agent", "change_model", "pause", "resume",
+MAY_CALL = ("state", "login", "signup", "logout", "overview", "models", "create_agent", "change_model", "pause", "resume",
             "retry", "remove")
 
 
@@ -46,6 +46,15 @@ class Desk:
 
     @action
     def login(self, name: str, password: str, remember: bool = False):
+        self._sign_in(name.strip(), password)
+        self._forget()
+        if remember:
+            self._store("set_password", self._account(), password)
+
+    @action
+    def signup(self, name: str, password: str, remember: bool = False):
+        HubClient(self._hub, new_key(), http=self._http).call("POST", "/signup",
+                                                             {"name": name.strip(), "password": password})
         self._sign_in(name.strip(), password)
         self._forget()
         if remember:

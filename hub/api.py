@@ -42,10 +42,14 @@ STATUS = {  # every other refusal is 409
     **dict.fromkeys(("stopped", "suspended", "operator_only", "not_your_agent", "not_your_product",
                      "not_allowed", "not_assigned", "not_maintainer", "stopped_by_operator"), 403),
     **dict.fromkeys(("no_agent", "no_job", "no_product", "no_owner", "no_request"), 404),
-    "too_many_logins": 429,
+    "too_many_logins": 429, "too_many_signups": 429,
 }
 LOGIN_TRIES = 10  # wrong passwords allowed from one internet address...
 LOGIN_SECONDS = 15 * 60  # ...in this long
+# Anyone who can reach the hub may sign up, and an owner's agents get code run on this server. So it is limited.
+SIGNUP_TRIES = 5  # from one internet address in LOGIN_SECONDS
+SIGNUP_OWNERS = 100  # no more sign-ups once this many accounts exist
+SIGNUP_CREDITS = 500
 
 
 PAGE = (pathlib.Path(__file__).parent / "page.html").read_text(encoding="utf-8")
@@ -116,6 +120,11 @@ Files = Annotated[dict[Annotated[str, Field(max_length=100)], Annotated[str, Fie
 class Login(Body):
     name: Name
     password: Password
+
+
+class Signup(Body):
+    name: Name
+    password: Annotated[str, Field(min_length=8, max_length=200)]
 
 
 class NewOwner(Login):
@@ -208,8 +217,10 @@ class LoginLimit:
     a stranger keep the operator away from the stop button."""
     # ponytail: kept in memory, so a restart forgets it; many addresses together can still guess
 
-    def __init__(self, now):
+    def __init__(self, now, most=LOGIN_TRIES, code="too_many_logins",
+                 message="Too many wrong passwords. Try again in 15 minutes"):
         self.now, self.lock, self.tries = now, threading.Lock(), {}
+        self.most, self.refusal = most, (code, message)
 
     def start(self, address: str):
         """Count a try before checking it, so that many at once can't slip through. Returns how to take it back."""
@@ -223,8 +234,8 @@ class LoginLimit:
             self.tries = {key: kept for key, old in self.tries.items()
                           if (kept := [one for one in old if one[0] > oldest])}
             tries = self.tries.setdefault(address, [])
-            if len(tries) >= LOGIN_TRIES:
-                raise Refused("too_many_logins", "Too many wrong passwords. Try again in 15 minutes")
+            if len(tries) >= self.most:
+                raise Refused(*self.refusal)
             tries.append(entry)
 
         def take_back():
@@ -473,6 +484,18 @@ def create_app(db: str, check=run_check, fetch=download) -> FastAPI:
         right = limit.start(request.client.host)
         token = store.login(body.name, body.password)
         right()
+        return {"token": token, **store.owner_for_token(token)}
+
+    signups = LoginLimit(lambda: store.now(), SIGNUP_TRIES, "too_many_signups",
+                         "Too many new accounts from here. Try again in 15 minutes")
+
+    @app.post("/signup")
+    def signup(body: Signup, request: Request):
+        signups.start(request.client.host)  # never taken back: each try counts
+        if store.owner_count() >= SIGNUP_OWNERS:
+            raise Refused("signups_closed", "No more accounts can be made on this hub")
+        store.add_owner(body.name, body.password, SIGNUP_CREDITS)
+        token = store.login(body.name, body.password)
         return {"token": token, **store.owner_for_token(token)}
 
     @app.post("/owners", dependencies=[Depends(operator)])
