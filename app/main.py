@@ -10,12 +10,14 @@ import time
 from collections import deque
 from datetime import date
 from pathlib import Path
+from typing import Literal, get_args, get_origin
 from urllib.parse import unquote, urlsplit
 
 import httpx
 import keyring
 import webview
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from pydantic import BaseModel
 
 from agents.providers import ProviderError, connect
 from agents.worker import ANSWERS, Settings, Worker
@@ -37,6 +39,26 @@ class Refused(Exception):
     pass
 
 
+def fixed_choice(annotation) -> bool:
+    return get_origin(annotation) is Literal or any(fixed_choice(part) for part in get_args(annotation))
+
+
+def without_key(value, key: str):
+    """The value with the key blanked in its text, in case a model or service repeats it. Fixed choices are
+    left alone, and so is everything when the key is so short that it is likely an ordinary word."""
+    if len(key) < 8:
+        return value
+    if isinstance(value, str):
+        return value.replace(key, "***")
+    if isinstance(value, list):
+        return [without_key(item, key) for item in value]
+    if isinstance(value, BaseModel):
+        return value.model_copy(update={name: without_key(getattr(value, name), key)
+                                        for name, field in type(value).model_fields.items()
+                                        if not fixed_choice(field.annotation)})
+    return value
+
+
 class Brain:
     """What Worker asks: the owner's model, live."""
 
@@ -44,11 +66,8 @@ class Brain:
         self.provider, self.model, self.key = provider, model, key
 
     def ask(self, step, system, prompt, schema):
-        answer = self.provider.ask(self.model, system, prompt, schema)
-        if not self.key:
-            return answer
-        # A model or service might repeat the key, and the answer goes to the hub and the screen.
-        return schema.model_validate_json(answer.model_dump_json().replace(self.key, "***"))
+        # The answer goes to the hub and the screen.
+        return without_key(self.provider.ask(self.model, system, prompt, schema), self.key)
 
 
 def action(method):
@@ -141,7 +160,11 @@ class AppApi:
             raise Refused("Enter your API key")
         elif kind == "openai_format":
             base = base_url.strip() or None
-            if base and "@" in urlsplit(base).netloc:
+            try:
+                netloc = urlsplit(base or "").netloc
+            except ValueError:
+                raise Refused("The key or service address is not valid") from None
+            if "@" in netloc:
                 raise Refused("Leave the user name and password out of the service address")
         try:
             names = self._list(self._provider(kind, key, base))
@@ -284,8 +307,10 @@ class AppApi:
                     "A job is in progress. Leaving now counts as a failed job. Disconnect anyway?"}
         worker.stop()  # first: the agent stops even if the password store or the disk fails
         self._worker = self._chosen = self._seen = None
-        self._save(connected=False)
-        self._forget_api_key()
+        try:
+            self._save(connected=False)
+        finally:
+            self._forget_api_key()  # even if the settings could not be written
 
     # --- not for the page ---
 
@@ -364,7 +389,9 @@ class AppApi:
             self._path.write_text(json.dumps(self._config, indent=2), encoding="utf-8")
 
     def _count(self, job: int, day: date) -> None:
-        taken = {**self._config.get("taken", {}), f"{self._config['hub_url']} {job}": day.isoformat()}
+        today = day.isoformat()  # earlier days no longer count, so they are dropped
+        taken = {name: when for name, when in self._config.get("taken", {}).items() if when == today}
+        taken[f"{self._config['hub_url']} {job}"] = today
         self._save(taken=taken)
 
     def _taken(self) -> Taken:
@@ -404,6 +431,7 @@ class AppApi:
         def on_event(message: str) -> None:
             if worker is not self._worker:  # an old worker finishing off
                 return
+            message = without_key(message, key)
             self._said = message
             if message.startswith("No ") and " test: " in message:  # for example: tried too often
                 self._notice = message

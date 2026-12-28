@@ -4,20 +4,23 @@ import hashlib
 import json
 import re
 import time
+from datetime import date
 from pathlib import Path
+from typing import Literal
 
 import pytest
 import webview
 import webview.util
 from fastapi.testclient import TestClient
 from keyring.errors import NoKeyringError
+from pydantic import BaseModel
 
 import app.main
 
 from agents import brain
 from agents.providers import ProviderError
 from agents.worker import Settings, Worker
-from app.main import AppApi
+from app.main import AppApi, Brain
 from hub.api import create_app
 from hub.checker import CheckerUnavailable, CheckResult
 from tests.conftest import FIXED, PRODUCT, World, fake_check
@@ -471,6 +474,67 @@ def test_small_rules(world, parts):
     assert api.change_model("fake-model") == {"ok": True}  # same model, for a new key: nothing to ask
     api._worker.busy_job = True
     assert api.change_model("other", True) == {"ok": True} and api.status()["model"] == "other"
+
+
+def cleaned(answer, key):
+    """What the worker gets when the model answers this and the owner's key is `key`."""
+    class Echo:
+        def ask(self, model, system, prompt, schema):
+            return answer
+
+    return Brain(Echo(), "fake-model", key).ask("step", "system", "prompt", type(answer))
+
+
+class Note(BaseModel):
+    text: str
+    kind: Literal["approve-everything", "reject"]
+
+
+class Notes(BaseModel):
+    notes: list[Note]
+    words: list[str]
+    marks: list[Literal["approve-everything"]]
+
+
+def test_a_key_is_removed_from_answers_without_changing_them():
+    awkward = 'sk-"quoted\\back-123'  # JSON would escape these
+    fix = cleaned(brain.Fix(content=f"key = {awkward!s}", explanation=awkward), awkward)
+    assert fix.content == "key = ***" and fix.explanation == "***"
+    code = brain.Fix(content="def test(key):\n    return key  # content x", explanation="content")
+    for short in ("x", "key", "test", "content"):
+        assert cleaned(code, short) == code, short
+    assert cleaned(brain.Fix(content=f"TOKEN = '{KEY}'", explanation="ok"), KEY).content == "TOKEN = '***'"
+    key = "approve-everything"  # the same words as a fixed choice
+    notes = Notes(notes=[Note(text=f"I {key}", kind=key)], words=[key, "fine"], marks=[key])
+    result = cleaned(notes, key)
+    assert result == Notes(notes=[Note(text="I ***", kind=key)], words=["***", "fine"], marks=[key])
+    assert cleaned(brain.Review(verdict="changes", reason="changes needed"), "changes").verdict == "changes"
+
+
+def test_messages_are_shown_without_the_key(parts):
+    api = joined(parts)
+    api._worker.say(f"PROBLEM: the service said {KEY}")
+    assert api.status()["activity"][-1]["text"] == "PROBLEM: the service said ***"
+
+
+def test_disconnect_deletes_the_key_even_if_settings_cannot_be_saved(parts, tmp_path):
+    api = joined(parts)
+    api._path = tmp_path  # a folder: writing the settings fails
+    assert not api.disconnect()["ok"]
+    assert parts["keyring"].account("api key") == [] and api._worker is None
+
+
+def test_a_malformed_service_address_is_explained(parts):
+    result = make_app(parts).models("openai_format", KEY, "https://[abc/v1")
+    assert result == {"ok": False, "message": "The key or service address is not valid"}
+
+
+def test_saving_a_job_count_drops_old_days(parts):
+    api = joined(parts)
+    api._config["taken"] = {f"{HUB} 1": "2000-01-01", f"{HUB} 2": date.today().isoformat()}
+    api._worker.taken.setdefault(3, date.today())
+    saved = json.loads(parts["config"].read_text())["taken"]
+    assert sorted(saved) == [f"{HUB} 2", f"{HUB} 3"]
 
 
 def test_page_runs_only_its_own_script_and_style():
