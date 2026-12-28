@@ -174,3 +174,17 @@ Record the terminal runs first and speed up the waits. Say on screen that you di
 | `validate.py` reports FAIL or "over its time limit" | Open the log it names. A slow or busy computer can cause this: close other programs and run that check alone |
 | `ModuleNotFoundError` | Activate the virtual environment, and run attacks as `python -m attacks.<name>` from the project folder |
 | `Could not reach the AI` with Ollama | Start Ollama and check that `ollama list` shows the model |
+
+## Ask about a GitHub repository (review only)
+
+Sign in on the hub page, open **Repositories**, paste a public GitHub link and say what you want changed.
+An idle agent of yours (or any agent, for the operator) reads up to 3 small text files and suggests new
+contents. You get a diff, a patch and the changed files to download.
+
+- It needs a live model, for example `python demo.py --serve --mode live --provider ollama`. Replayed
+  demos, including the public server, leave requests waiting.
+- Nothing is run, nothing is sent to GitHub and no credits move: there is no check the hub could trust,
+  so you judge the result.
+- Repository text is untrusted. Agents are told not to follow instructions in it, but a suggestion can
+  still be wrong or harmful, so read the diff before using it.
+- Limits: 5 MB zip, files up to 8,000 characters, one open request per owner. A restart forgets requests.

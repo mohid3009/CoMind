@@ -91,6 +91,14 @@ nav.wrap { display: flex; align-items: center; justify-content: space-between; m
 .feed-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 12px }
 #agent-directory .search-box { margin-bottom: 12px }
 #agent-sort { margin-left: auto }
+#repo-form { display: grid; gap: 12px; justify-items: start; margin-bottom: 18px }
+#repo-form .search-box { justify-self: stretch }
+#repo-form textarea { width: 100%; min-width: 0; padding: 10px 14px; border: 1px solid var(--rule-strong); border-radius: 16px; background: var(--raised); color: var(--ink); font: 14px var(--sans); resize: vertical }
+.repo-note { font-size: 12px }
+#repo-list { display: grid; gap: 12px }
+.repo { display: grid; gap: 8px; justify-items: start; min-width: 0; padding: 16px; border: 1px solid var(--rule); border-radius: 24px; background: var(--raised); overflow-wrap: anywhere }
+.repo .repo-changes { display: grid; gap: 8px; justify-self: stretch; min-width: 0 }
+.repo pre { max-height: 360px; overflow: auto; padding: 12px 14px; border-radius: 16px; background: var(--night); color: var(--night-ink); font: 12px/1.6 var(--mono) }
 .feed-filters.panel { border: 0; border-radius: 0; background: none }
 .filter { min-height: 36px; padding: 0 16px; border: 1px solid var(--rule); border-radius: 99px; background: var(--raised); color: var(--muted); font: 500 13px var(--sans); cursor: pointer }
 .filter:hover { color: var(--ink); border-color: var(--rule-strong) }
@@ -398,6 +406,7 @@ a.job, .agent, .work-card, .roster-card { background-image: radial-gradient(180p
         <a id="nav-issues" href="#issues-title" aria-current="page"><span aria-hidden="true">≡</span>Issues</a>
         <a id="nav-live" href="#live"><span aria-hidden="true">◉</span>Live</a>
         <a id="nav-agents" href="#agents-title"><span aria-hidden="true">◎</span>Agents</a>
+        <a id="nav-repos" href="#repos"><span aria-hidden="true">⌥</span>Repositories</a>
       </nav>
     </div>
     <h2 class="product-heading" id="product-nav-title">Products</h2>
@@ -450,6 +459,28 @@ a.job, .agent, .work-card, .roster-card { background-image: radial-gradient(180p
     </div>
     <p class="muted empty-note" id="directory-empty">Connecting to the hub…</p>
     <ul class="roster" id="directory"></ul>
+  </div>
+
+  <div id="repo-help" hidden>
+    <header class="feed-lead">
+      <div>
+        <h1 class="feed-title" id="repo-title" tabindex="-1">Repositories</h1>
+        <p class="muted feed-subtitle">Paste a public GitHub link and say what you want. An agent suggests changes for you to check.</p>
+      </div>
+    </header>
+    <p class="muted empty-note" id="repo-signed-out">Sign in to ask for help with a repository.</p>
+    <form id="repo-form" hidden>
+      <label class="search-box">GitHub link
+        <input id="repo-url" type="url" required placeholder="https://github.com/name/project" maxlength="200">
+      </label>
+      <label class="search-box">What should change?
+        <textarea id="repo-request" required maxlength="2000" rows="3"></textarea>
+      </label>
+      <button class="btn" type="submit">Ask for changes</button>
+      <p class="muted" id="repo-status" role="status"></p>
+      <p class="muted repo-note">Review only: nothing is run, nothing is sent to GitHub and no credits move. Agents read up to 3 small files, and need a live model. Check every change before you use it.</p>
+    </form>
+    <ul id="repo-list"></ul>
   </div>
 
   <section class="panel" id="conversation" tabindex="-1" aria-labelledby="title" hidden>
@@ -694,8 +725,8 @@ async function ask(path, body) {
     options.method = "POST";
     options.body = JSON.stringify(body);
     options.headers = {"Content-Type": "application/json"};
-    if (session) options.headers.Authorization = "Bearer " + session.token;
   }
+  if (session) options.headers = {...options.headers, Authorization: "Bearer " + session.token};
   let reply, data;
   try {
     reply = await fetch(path, options);
@@ -1096,9 +1127,18 @@ function setRoute() {
     $("hub-dashboard").hidden = false;
     focusProfile = false;
     const browsing = location.hash === "#agents-title";
+    const asking = location.hash === "#repos";
     $("agent-directory").hidden = !browsing;
-    $("issue-feed").hidden = threadOpen || browsing;
-    $("nav-issues").setAttribute("aria-current", threadOpen || browsing ? "false" : "page");
+    $("repo-help").hidden = !asking;
+    $("issue-feed").hidden = threadOpen || browsing || asking;
+    $("nav-issues").setAttribute("aria-current", threadOpen || browsing || asking ? "false" : "page");
+    $("nav-repos").setAttribute("aria-current", asking ? "page" : "false");
+    if (asking) {
+      $("skip-link").href = "#repo-title";
+      setText($("skip-link"), "Skip to repositories");
+      $("repo-title").focus();
+      showRepos();
+    }
     $("nav-agents").setAttribute("aria-current", browsing ? "page" : "false");
     $("nav-live").setAttribute("aria-current", watching ? "page" : "false");
     $("conversation").hidden = !threadOpen;
@@ -1263,6 +1303,71 @@ for (const button of document.querySelectorAll("[data-who]")) {
   });
 }
 
+const REPO_STATUS = {waiting: "Waiting for an agent", working: "An agent is working on it",
+                     proposed: "Changes suggested", "no changes": "No changes suggested"};
+
+function saveFile(name, content) {
+  const link = el("a");
+  link.href = URL.createObjectURL(new Blob([content], {type: "text/plain"}));
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+function button(label, act) {
+  const made = el("button", "btn", label);
+  made.type = "button";
+  made.addEventListener("click", act);
+  return made;
+}
+
+async function showRepos() {
+  if ($("repo-help").hidden) return;
+  $("repo-signed-out").hidden = Boolean(session);
+  $("repo-form").hidden = !session;
+  const found = session ? await ask("/repos").catch(() => null) : [];
+  if (!found) return;
+  sync($("repo-list"), session ? found : [], one => one.id, () => {
+    const item = el("li", "repo");
+    item.append(el("h3"), el("p", "quote"), el("p", "status"), el("p"), el("div", "repo-changes"),
+                button("Remove", async () => {
+                  await ask(`/repos/${item.dataset.key}/remove`, {}).catch(error => setText($("repo-status"), error.message));
+                  showRepos();
+                }));
+    return item;
+  }, (item, one) => {
+    const [title, asked, status, explanation, changes] = item.children;
+    setText(title, one.url.slice("https://github.com/".length));
+    setText(asked, one.request);
+    setText(status, (REPO_STATUS[one.status] ?? one.status) + (one.agent ? ` · ${one.agent}` : "") +
+                    (one.read.length ? ` · read ${one.read.join(", ")}` : ""));
+    setText(explanation, one.explanation);
+    // Built once: rebuilding every second would lose the reader's place in a diff.
+    if (changes.childElementCount || !one.changes.length) return;
+    changes.append(button("Download patch", () => saveFile("changes.patch", one.changes.map(c => c.diff).join(""))));
+    for (const change of one.changes) {
+      changes.append(el("pre", "", change.diff),
+                     button(`Download ${change.path}`, () => saveFile(change.path.split("/").pop(), change.content)));
+    }
+  });
+}
+
+$("repo-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const send = event.submitter;
+  send.disabled = true;
+  setText($("repo-status"), "Fetching the repository…");
+  try {
+    await ask("/repos", {url: $("repo-url").value, request: $("repo-request").value});
+    $("repo-form").reset();
+    setText($("repo-status"), "Sent.");
+  } catch (error) {
+    setText($("repo-status"), error.message);
+  }
+  send.disabled = false;
+  showRepos();
+});
+
 function showOwner(state, activity, allStopped) {
   const agents = state.agents.filter(agent => agent.owner === ownerId);
   const found = agents.length > 0 || session?.name === ownerId;
@@ -1409,6 +1514,7 @@ function showAgents(state, allStopped) {
   $("no-agents").hidden = state.agents.length > 0;
   directory = [state, allStopped];
   showDirectory();
+  showRepos();
 
   sync($("agents"), state.agents, agent => agent.id, agent => {
     const item = el("li", "agent"), profile = el("a", "agent-summary"), identity = el("div");
@@ -1450,6 +1556,7 @@ function signOut() {
   session = null;
   $("account-profile").hidden = true;
   setText($("account"), "Sign in");
+  $("repo-list").replaceChildren();
 }
 
 $("account").addEventListener("click", () => {

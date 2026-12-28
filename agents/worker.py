@@ -126,12 +126,41 @@ class Worker:
                         self._hub_said(error)
             if not self.problem and not self.stopped:
                 self.role.work(self, me)
+                if not mine and not self.paused:
+                    self._help_with_repository()
         except HubError as error:
             self._hub_said(error)
         except (ProviderError, RuntimeError) as error:  # the AI, or its recording, can't be used
             self._broken(str(error))
         except Exception as error:  # a bug or a damaged file: say so, don't die silently every second
             self._broken(f"Something went wrong in this agent ({type(error).__name__})")
+
+    def _help_with_repository(self) -> None:
+        """Take one waiting repository request. Only a live model can: there are no recordings for it."""
+        live = self.brain is not prompts or os.environ.get("AGENT_MODE") == "live"
+        if self.settings.role != "contributor" or not live:
+            return
+        task = self.client.call("POST", "/repos/claim")
+        if not task or self.stopped:
+            return
+        self.say("Reading a repository someone asked about")
+        path = f"/repos/{task['id']}"
+        try:
+            picked = self.ask("pick", prompts.pick_prompt(task["request"], task["paths"]), prompts.Pick).paths
+            files = self.client.call("POST", f"{path}/files", {"paths": picked[:10]})["files"]
+            if not files:
+                changes, explanation = {}, "I could not find a file small enough to read for this."
+            else:
+                answer = self.ask("propose", prompts.propose_prompt(task["request"], files), prompts.Proposal)
+                changes = {one.path: one.content for one in answer.files if one.path in files}
+                explanation = answer.explanation
+        except ProviderError as error:
+            # Hand it in as unanswered, so the same request doesn't stop agent after agent.
+            self.client.call("POST", f"{path}/changes", {"files": {}, "explanation": text(error.message)})
+            raise
+        if not self.stopped:
+            self.client.call("POST", f"{path}/changes", {"files": changes, "explanation": text(explanation)})
+            self.say("Sent suggested changes for a repository")
 
     def _broken(self, why: str) -> None:
         self.problem = why
