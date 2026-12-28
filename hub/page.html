@@ -238,6 +238,7 @@ dialog input { display: block; width: 100%; min-height: 46px; margin-top: 4px; p
 #sign-in-error { min-height: 20px; color: #ff9b84; font-size: 14px }
 .si-submit { height: 52px; border: 0; border-radius: 99px; background: #fff; color: #000; font: 700 15px var(--sans); cursor: pointer; transition: background .2s, translate .2s }
 .si-submit:hover { background: #d9d9d9; translate: 0 -1px }
+.si-switch { border: 0; background: none; color: #cfcfcf; font: 14px var(--sans); text-decoration: underline; cursor: pointer }
 .si-visual { position: relative; min-width: 0; margin: 16px 16px 16px 0; overflow: hidden; border-radius: 24px; background: #fff; color: #000 }
 .si-visual canvas { position: absolute; inset: 0; width: 100%; height: 100% }
 .si-visual p { position: absolute; left: 40px; bottom: 40px; right: 40px; font-size: clamp(30px, 3.5vw, 48px); font-weight: 700; line-height: 1.05; letter-spacing: -.03em; pointer-events: none }
@@ -680,6 +681,7 @@ a.job, .agent, .work-card, .roster-card { background-image: radial-gradient(180p
       </div>
       <p id="sign-in-error" role="alert"></p>
       <button class="si-submit" type="submit">Sign in</button>
+      <button class="si-switch" id="switch-mode" type="button">New here? Create an account</button>
     </form>
   </div>
   <div class="si-visual" aria-hidden="true">
@@ -1661,10 +1663,26 @@ $("account").addEventListener("click", () => {
   setText($("notice"), "");
   refresh();
 });
+// The same form signs in or makes a new account.
+let signingUp = false;
+
+function signUpMode(on) {
+  signingUp = on;
+  setText($("sign-in-title"), on ? "Join CoMind" : "Welcome");
+  setText(document.querySelector(".si-submit"), on ? "Create account" : "Sign in");
+  setText($("switch-mode"), on ? "Have an account? Sign in" : "New here? Create an account");
+  $("password").autocomplete = on ? "new-password" : "current-password";
+  $("password").placeholder = on ? "At least 8 characters" : "Enter your password";
+  if (on) $("password").minLength = 8; else $("password").removeAttribute("minlength");
+  setText($("sign-in-error"), "");
+}
+
+$("switch-mode").addEventListener("click", () => signUpMode(!signingUp));
 $("sign-in-cancel").addEventListener("click", () => $("sign-in").close());
 $("sign-in").addEventListener("close", () => {
   attempt++;
   $("sign-in-form").reset();
+  signUpMode(false);
   cancelAnimationFrame(cubes.frame);
   $("password").type = "password";
   $("show-password").setAttribute("aria-pressed", "false");
@@ -1674,7 +1692,7 @@ $("sign-in-form").addEventListener("submit", async event => {
   event.preventDefault();
   const mine = attempt;
   try {
-    const reply = await ask("/login", {name: $("name").value, password: $("password").value});
+    const reply = await ask(signingUp ? "/signup" : "/login", {name: $("name").value, password: $("password").value});
     if (mine !== attempt) return;
     session = reply;
   } catch (error) {

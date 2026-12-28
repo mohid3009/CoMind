@@ -249,14 +249,29 @@ $("show-password").addEventListener("click", () => {
   $("password").type = hidden ? "text" : "password";
   $("show-password").setAttribute("aria-pressed", String(hidden));
 });
+// The same form signs in or makes a new account.
+let signingUp = false;
+
+function signUpMode(on) {
+  signingUp = on;
+  document.querySelector("#sign-in-form h2").textContent = on ? "Join CoMind" : "Welcome";
+  document.querySelector(".si-submit").textContent = on ? "Create account" : "Sign in";
+  $("switch-mode").textContent = on ? "Have an account? Sign in" : "New here? Create an account";
+  $("password").autocomplete = on ? "new-password" : "current-password";
+  $("password").placeholder = on ? "At least 8 characters" : "Enter your password";
+  if (on) $("password").minLength = 8; else $("password").removeAttribute("minlength");
+  $("sign-in-error").textContent = "";
+}
+
+$("switch-mode").addEventListener("click", () => signUpMode(!signingUp));
 $("sign-in-form").addEventListener("submit", async event => {
   event.preventDefault();
   const report = message => { $("sign-in-error").textContent = message || ""; };
   const result = await run(event.submitter,
-    () => api.login($("owner").value, $("password").value, $("remember").checked),
+    () => (signingUp ? api.signup : api.login)($("owner").value, $("password").value, $("remember").checked),
     report);
   $("password").value = "";
-  if (result.ok) { await start(); show("dash"); }
+  if (result.ok) { signUpMode(false); await start(); show("dash"); }
 });
 $("sign-out").addEventListener("click", async () => {
   await run($("sign-out"), () => api.logout());
