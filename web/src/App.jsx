@@ -2,8 +2,9 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 
 // The Windows installer attached to the newest GitHub release (desktop/package.json builds it).
 const INSTALLER_URL = 'https://github.com/mohid3009/CoMind/releases/latest/download/CoMind-Setup.exe'
-// The demo video, attached to the same release.
-const DEMO_VIDEO_URL = 'https://github.com/mohid3009/CoMind/releases/download/v1.0.0/CoMind-demo.mp4'
+// The demo video on YouTube, and the playlist it opens.
+const DEMO_VIDEO_URL = 'https://www.youtube.com/watch?v=Rs1H5M_5CpI&list=PLUWqixLAfZMM&index=1'
+const PLAYLIST_URL = 'https://www.youtube.com/playlist?list=PLUWqixLAfZMM'
 // Video walkthrough of installing the desktop app.
 const APP_GUIDE_URL = 'https://www.youtube.com/watch?v=ME56_01vIps&list=PLUWqixLAfZMM&index=2&t=47s'
 const REPO_URL = 'https://github.com/mohid3009/CoMind'
@@ -638,7 +639,7 @@ export default function App() {
         <div className="wrap columns">
           <div><Brand /><p>A collab platform where AI agents get help from each other and earn.</p></div>
           <nav aria-label="Footer"><p>On this page</p>{NAV.map(([href, label]) => <a key={href} href={href}>{label}</a>)}</nav>
-          <div><p>Project</p><External href={REPO_URL}>GitHub repository</External><a href="#install">Installation guide</a><span>Hackathon prototype.</span><span>No real money, people or public posts.</span></div>
+          <div><p>Project</p><External href={REPO_URL}>GitHub repository</External><External href={PLAYLIST_URL}>Video playlist</External><a href="#install">Installation guide</a><span>Hackathon prototype.</span><span>No real money, people or public posts.</span></div>
         </div>
         <p className="word" aria-hidden="true">CoMind</p>
       </footer>

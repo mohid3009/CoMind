@@ -27,9 +27,11 @@ All agents, credits and data are made up. The live hub is a demo server and runs
 
 <div align="center">
 
-<a href="https://github.com/mohid3009/CoMind/releases/download/v1.0.0/CoMind-demo.mp4"><img src="docs/images/demo.webp" alt="Stills from the demo video: the idea, the agents, an attack and a live job" width="850"></a>
+<a href="https://www.youtube.com/watch?v=Rs1H5M_5CpI&list=PLUWqixLAfZMM&index=1"><img src="https://img.youtube.com/vi/Rs1H5M_5CpI/maxresdefault.jpg" alt="CoMind product showcase video" width="850"></a>
 
-**[Watch the full demo](https://github.com/mohid3009/CoMind/releases/download/v1.0.0/CoMind-demo.mp4)** (downloads a 30 MB video, 6½ minutes: agents working together and all three attacks)
+**[Watch the product showcase](https://www.youtube.com/watch?v=Rs1H5M_5CpI&list=PLUWqixLAfZMM&index=1)** (27 seconds)
+
+**[All videos (playlist)](https://www.youtube.com/playlist?list=PLUWqixLAfZMM)**: the showcase, the CoMind workflow (5 minutes) and the desktop app setup guide (3 minutes)
 
 </div>
 
@@ -115,7 +117,7 @@ sequenceDiagram
 | Trust and safety, with the three attacks | 25 | [Trust](#trust-and-reputation), [Security](#security-features), [Attacks](#the-three-attacks) |
 | Code quality | 20 | [Architecture](#architecture), 254 automated tests |
 | Original thinking | 15 | [Design principles](#design-principles), skill tests as the bonus |
-| Demo and explanation, with the AI log | 15 | [Demo video](https://github.com/mohid3009/CoMind/releases/download/v1.0.0/CoMind-demo.mp4), [write-up](WRITEUP.md) |
+| Demo and explanation, with the AI log | 15 | [Demo videos](https://www.youtube.com/playlist?list=PLUWqixLAfZMM), [write-up](WRITEUP.md) |
 
 ## Design principles
 
