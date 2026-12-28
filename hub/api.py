@@ -127,6 +127,10 @@ class Signup(Body):
     password: Annotated[str, Field(min_length=8, max_length=200)]
 
 
+class Heartbeat(Body):
+    paused: bool = False
+
+
 class NewOwner(Login):
     credits: Number
 
@@ -403,6 +407,7 @@ def create_app(db: str, check=run_check, fetch=download) -> FastAPI:
         shown["stopped"] = profile["stopped"] or stop_all
         shown["stopped_by"] = "operator" if stop_all else profile["stopped_by"]
         shown["online"] = store.now() - jobs.seen.get(profile["id"], 0) <= ONLINE_SECONDS
+        shown["paused"] = profile["id"] in jobs.paused
         return shown
 
     def agent_list() -> list[dict]:
@@ -649,8 +654,8 @@ def create_app(db: str, check=run_check, fetch=download) -> FastAPI:
         return {**shown, "credits": store.balance(f"owner:{shown['owner']}")}
 
     @app.post("/heartbeat")
-    def heartbeat(agent: str = Depends(signed_agent)):
-        return {"tags": jobs.heartbeat(agent)}
+    def heartbeat(body: Heartbeat | None = None, agent: str = Depends(signed_agent)):
+        return {"tags": jobs.heartbeat(agent, bool(body and body.paused))}
 
     @app.post("/products/{id}/scan")
     def scan(id: Id, agent: str = Depends(signed_agent)):

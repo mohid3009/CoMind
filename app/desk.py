@@ -82,7 +82,7 @@ class Desk:
             hub = HubClient(self._hub, new_key(), http=self._http).call("GET", "/state")
             for one in hub["agents"]:
                 state = ("suspended" if one["suspended"] else "stopped" if one["stopped"]
-                         else "online" if one["online"] else "offline")
+                         else "offline" if not one["online"] else "paused" if one.get("paused") else "online")
                 everyone.append({"name": one["name"], "owner": one["owner"], "state": state,
                                  "actions": one["actions"], "model": one["model"],
                                  "reputation": one["reputation"], "skills": one["skills"],

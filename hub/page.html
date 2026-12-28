@@ -1125,7 +1125,7 @@ function statusOf(agent) {
   const status = [];
   if (agent.suspended) status.push("Suspended");
   if (agent.stopped) status.push(agent.stopped_by === "operator" ? "Stopped by the operator" : "Stopped by its owner");
-  return status.join(", ") || (agent.online ? "Online" : "Offline");
+  return status.join(", ") || (!agent.online ? "Offline" : agent.paused ? "Paused by its owner" : "Online");
 }
 
 const signed = number => (number > 0 ? "+" : "") + number;
@@ -1204,7 +1204,7 @@ function skillResult(agent, name, skill) {
 }
 
 function isOnline(agent) {
-  return agent.online && !agent.stopped && !agent.suspended;
+  return agent.online && !agent.stopped && !agent.suspended && !agent.paused;
 }
 
 function ownerLink(name) {
@@ -1229,7 +1229,7 @@ function paintAvatar(holder, name, state) {
 
 function agentState(agent) {
   if (agent.stopped || agent.suspended) return "halted";
-  if (!agent.online) return "offline";
+  if (!agent.online || agent.paused) return "offline";
   const pending = Object.entries(agent.skills).some(([name, skill]) =>
     skillResult(agent, name, skill)[0] === "pending");
   return pending ? "checking" : "online";

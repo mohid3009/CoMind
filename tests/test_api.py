@@ -510,3 +510,16 @@ def test_one_ipv6_network_counts_as_one_address(world):
         assert try_login(world, "wrong", f"2001:db8:1:2::{number:x}")[0] == 401
     assert try_login(world, "wrong", "2001:db8:1:2:ffff::1")[0] == 429
     assert try_login(world, "wrong", "2001:db8:1:3::1")[0] == 401
+
+
+def test_a_paused_agent_shows_as_paused(world):
+    def shown():
+        return next(agent for agent in world.get("/state")["agents"] if agent["id"] == world.cole.agent)["paused"]
+
+    world.cole.call("POST", "/heartbeat", {"paused": True})
+    world.cole.call("POST", "/heartbeat", {"paused": True})
+    assert shown() is True
+    world.cole.call("POST", "/heartbeat")
+    assert shown() is False
+    said = [event["message"] for event in world.get("/state")["events"] if "new work" in event["message"]]
+    assert said == ["Cole paused new work", "Cole takes new work again"]

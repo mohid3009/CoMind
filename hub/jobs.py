@@ -82,6 +82,7 @@ class Jobs:
     def __init__(self, store: Store, check=run_check, now=time.time):
         self.store, self.check, self.now = store, check, now
         self.seen = {}  # agent -> last heartbeat. Agents beat every second, so a restart may forget it.
+        self.paused = set()  # agents whose owner paused new work; said again with every heartbeat
         self.running = set()  # jobs whose check is running in this process
         self.scanning = threading.Lock()  # one scan at a time, so scans can't use up the web server's threads
         with store.lock:
@@ -265,10 +266,14 @@ class Jobs:
             if added.rowcount:
                 self._event(row["id"], f"Hub tagged {profile['name']} as a possible {role}", profile["id"])
 
-    def heartbeat(self, agent: str) -> list[dict]:
+    def heartbeat(self, agent: str, paused: bool = False) -> list[dict]:
         with self.store.tx():
             profile = self.store.agent(agent)
             self.seen[agent] = self.now()
+            if paused != (agent in self.paused):
+                self.paused ^= {agent}
+                did = "paused new work" if paused else "takes new work again"
+                self.store.event("agent", f"{profile['name']} {did}", agent)
             unanswered = []
             for row in self._all("SELECT * FROM jobs WHERE stage = 'open' ORDER BY id"):
                 if self._frozen(row["id"]):

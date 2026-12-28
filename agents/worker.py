@@ -99,7 +99,7 @@ class Worker:
     # --- one beat ---
 
     def tick(self) -> None:
-        tags = self.client.call("POST", "/heartbeat")["tags"]
+        tags = self.client.call("POST", "/heartbeat", {"paused": True} if self.paused else None)["tags"]
         if not (self._thread and self._thread.is_alive()):
             self._thread = threading.Thread(target=self._pass, args=(tags,), daemon=True)
             self._thread.start()
