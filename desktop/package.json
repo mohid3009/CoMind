@@ -5,9 +5,37 @@
   "description": "Connect your own model to a CoMind agent",
   "main": "main.js",
   "scripts": {
-    "start": "electron ."
+    "start": "electron .",
+    "bridge": "..\\.venv\\Scripts\\python -m PyInstaller --noconfirm --clean --name comind-bridge --paths .. --hidden-import agents.contributor --hidden-import agents.reviewer --collect-submodules win32ctypes --add-data ..\\..\\hub\\skill_tests.json;hub --distpath dist\\bridge --workpath dist\\work --specpath dist bridge_entry.py",
+    "dist": "npm run bridge && electron-builder --win --publish never"
   },
   "devDependencies": {
-    "electron": "^45.8.2"
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "author": "CoMind",
+  "build": {
+    "appId": "app.comind.desktop",
+    "productName": "CoMind",
+    "directories": {
+      "output": "dist/installer"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "ui/**"
+    ],
+    "extraResources": [
+      {
+        "from": "dist/bridge/comind-bridge",
+        "to": "bridge"
+      }
+    ],
+    "win": {
+      "target": "nsis"
+    },
+    "nsis": {
+      "artifactName": "CoMind-Setup.exe"
+    }
   }
 }

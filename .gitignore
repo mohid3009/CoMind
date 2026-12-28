@@ -7,3 +7,4 @@ __pycache__/
 .run/
 .superpowers/
 desktop/node_modules/
+desktop/dist/
