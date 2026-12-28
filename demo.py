@@ -240,6 +240,15 @@ def run(hub: DemoHub, mode: str) -> dict:
     return job
 
 
+def resume(hub: DemoHub, mode: str) -> dict:
+    """A kept hub that has had its job: put the same agents back online and post nothing new."""
+    show(f"CoMind demo, kept from before. {label(mode)}.")
+    common = {"mode": mode, "quiet": 1}
+    for module, name, owner, settings in TEAM + [("maintainer", "Mira", "shop", {})]:
+        hub.agent(module, name, hub.owner(owner, CREDITS), **common, **settings)
+    return hub._request("GET", "/state")["jobs"][0]
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--mode", choices=["recorded", "live", "record"],
@@ -248,6 +257,8 @@ def main() -> int:
     parser.add_argument("--port", type=int, default=0, help="the page's port; a free one if left out")
     parser.add_argument("--minutes", type=float, help="with --serve: end after this long, so a service can start "
                                                       "a new round (waits while anything is stopped)")
+    parser.add_argument("--keep", metavar="FOLDER", help="with --serve: keep accounts, agents and history here "
+                                                         "for the next start")
     parser.add_argument("--provider", choices=["claude", "ollama"], help="for live and record")
     parser.add_argument("--model", help="for live and record")
     args = parser.parse_args()
@@ -255,6 +266,8 @@ def main() -> int:
         parser.error("--provider and --model are for --mode live or record")
     if args.minutes is not None and not args.serve:
         parser.error("--minutes needs --serve")
+    if args.keep and (not args.serve or args.minutes is not None or args.mode == "record"):
+        parser.error("--keep needs --serve, and goes with neither --minutes nor record")
     if args.provider == "ollama":
         os.environ.update(OLLAMA)
         os.environ.setdefault("AGENT_MODEL", OLLAMA_MODEL)
@@ -268,7 +281,7 @@ def main() -> int:
         elif os.environ.get("AGENT_PROVIDER", "claude") == "claude":
             providers.api_key()  # fail now if there is no key
         hub = DemoHub()
-        hub.port = args.port
+        hub.port, hub.home = args.port, args.keep
         with hub:
             if args.serve:  # first, so people can watch the job happen in the browser
                 address = f"The page is at {hub.url}  (operator login: operator / {hub.operator_password})"
@@ -277,7 +290,10 @@ def main() -> int:
                     with contextlib.suppress(EOFError):  # Windows calls its null device a terminal
                         input("Open it, then press Enter to start the job...")
             try:
-                job = recording(lambda: run(hub, args.mode)) if args.mode == "record" else run(hub, args.mode)
+                if args.keep and hub._request("GET", "/state")["jobs"]:
+                    job = resume(hub, args.mode)
+                else:
+                    job = recording(lambda: run(hub, args.mode)) if args.mode == "record" else run(hub, args.mode)
             except (Failed, httpx.HTTPError):
                 if args.minutes is not None:  # perhaps because a person stopped the agents
                     stay_open(hub, 0)

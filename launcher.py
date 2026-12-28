@@ -1,4 +1,5 @@
-"""Start a temporary hub and agent processes, and stop them again. Used by the demo, attacks and tests."""
+"""Start a hub and agent processes, and stop them again. Used by the demo, attacks and tests."""
+import json
 import os
 import secrets
 import socket
@@ -10,7 +11,7 @@ from pathlib import Path
 
 import httpx
 
-from hub.store import Store
+from hub.store import Refused, Store
 
 ROOT = Path(__file__).parent
 
@@ -22,11 +23,15 @@ class LocalHub:
     operator_token: str
     output = None  # a file for the hub's own messages; None shows them
     port = 0  # 0 picks a free one
+    home: str | None = None  # a folder that keeps the database and agent keys; None for a temporary one
 
     def __enter__(self):
         self.agents, self.process = [], None
-        self.temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
-        self.folder = self.temporary.name
+        self.temporary = None if self.home else tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.folder = self.temporary.name if self.temporary else self.home
+        os.makedirs(self.folder, exist_ok=True)
+        for log in Path(self.folder).glob("*.log"):  # an earlier run's messages are not this run's
+            log.unlink()
         try:
             self._start()
         except BaseException:
@@ -35,10 +40,15 @@ class LocalHub:
         return self
 
     def _start(self):
-        database, password = os.path.join(self.folder, "hub.db"), secrets.token_urlsafe(16)
+        database, password = os.path.join(self.folder, "hub.db"), self._password("operator")
         store = Store(database)
-        store.add_owner("operator", password, 0, operator=True)
-        store.db.close()
+        try:
+            store.add_owner("operator", password, 0, operator=True)
+        except Refused:
+            if not self.home:
+                raise
+        finally:
+            store.db.close()
         port = self.port
         if not port:
             with socket.socket() as probe:
@@ -64,6 +74,17 @@ class LocalHub:
                 time.sleep(0.1)
         self.operator_token = self._login("operator", password)
 
+    def _password(self, name: str) -> str:
+        """A new password for this account, or in a kept folder the one it was given before."""
+        saved = Path(self.folder, "passwords.json")
+        known = json.loads(saved.read_text()) if saved.exists() else {}
+        if name not in known:
+            known[name] = secrets.token_urlsafe(16)
+            if self.home:
+                saved.touch(0o600)
+                saved.write_text(json.dumps(known))
+        return known[name]
+
     def _request(self, method: str, path: str, **kwargs) -> dict:
         # trust_env=False: a system proxy must not get in the way of this computer's own hub.
         reply = httpx.request(method, self.url + path, timeout=30, trust_env=False, **kwargs)
@@ -75,9 +96,13 @@ class LocalHub:
 
     def owner(self, name: str, credits: int) -> str:
         """Create the account, log in and return the token."""
-        password = secrets.token_urlsafe(16)
-        self._request("POST", "/owners", json={"name": name, "password": password, "credits": credits},
-                      headers={"Authorization": f"Bearer {self.operator_token}"})
+        password = self._password(name)
+        try:
+            self._request("POST", "/owners", json={"name": name, "password": password, "credits": credits},
+                          headers={"Authorization": f"Bearer {self.operator_token}"})
+        except httpx.HTTPStatusError as error:
+            if not self.home or error.response.json().get("code") != "name_taken":
+                raise
         return self._login(name, password)
 
     def agent(self, module: str, name: str, owner_token: str, **settings) -> subprocess.Popen:
@@ -105,7 +130,8 @@ class LocalHub:
                     self.process.stdin.close()  # asks the hub to shut down, which also stops its checks
                     _wait(self.process, 60)
         finally:
-            self.temporary.cleanup()
+            if self.temporary:
+                self.temporary.cleanup()
 
 
 def _wait(process: subprocess.Popen, seconds: int):
