@@ -144,9 +144,10 @@ a.job[aria-current=true] { border-color: var(--ink) }
 .signal i { position: relative; width: 23px; height: 17px; border: 2px solid var(--dusk); border-radius: 5px }
 .signal i::after { content: ""; position: absolute; left: 3px; bottom: -5px; width: 5px; height: 5px; border: solid var(--dusk); border-width: 0 0 2px 2px; background: var(--lilac-soft); transform: skewY(-40deg) }
 #log { padding: 14px clamp(10px, 2vw, 22px); border: 1px solid var(--rule); border-radius: 24px; background: var(--raised) }
-.line { position: relative; margin-left: 7px; padding: 10px 10px 12px 18px; border-left: 2px solid var(--rule); scroll-margin-bottom: 20px }
+.line { position: relative; margin-left: 15px; padding: 10px 10px 12px 26px; border-left: 2px solid var(--rule); scroll-margin-bottom: 20px }
 .line::before { content: ""; position: absolute; top: 16px; left: -6px; width: 10px; height: 10px; border-radius: 50%; background: var(--sunk); border: 2px solid var(--rule-strong) }
-.line:not([data-role=referee])::before { background: var(--ember); border-color: var(--raised) }
+.line:not([data-role=referee])::before { display: none }
+.line > .avatar { position: absolute; top: 7px; left: -16px; width: 30px; height: 30px; margin: 0; padding: 0; border: 2px solid var(--raised); border-radius: 50% }
 .who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin-bottom: 2px }
 .who small { color: var(--muted); font: 11px var(--mono) }
 .line[data-role=maintainer] .who b { color: #2f5e93 }
@@ -249,14 +250,14 @@ dialog input { display: block; width: 100%; min-height: 46px; margin-top: 4px; p
 .activity-card { padding: 14px 16px; border: 1px solid var(--rule); border-radius: 24px; background: var(--raised) }
 .activity-summary { margin-bottom: 10px; color: var(--muted); font-size: 12px }
 .activity-chart { overflow-x: auto; padding-bottom: 4px }
-.activity-grid { display: grid; min-width: 290px; grid-auto-flow: column; grid-auto-columns: minmax(8px, 1fr); grid-template-rows: repeat(7, minmax(8px, 1fr)); gap: 4px }
-.activity-cell { display: block; aspect-ratio: 1; max-height: 17px; border-radius: 4px; background: var(--sunk) }
+.activity-grid { display: grid; width: max-content; grid-auto-flow: column; grid-auto-columns: 11px; grid-template-rows: repeat(7, 11px); gap: 3px }
+.activity-cell { display: block; aspect-ratio: 1; border-radius: 3px; background: var(--sunk) }
 .activity-cell[data-level="1"] { background: #d9d4fa }
 .activity-cell[data-level="2"] { background: var(--lilac) }
 .activity-cell[data-level="3"] { background: #8174e6 }
 .activity-cell[data-level="4"] { background: var(--dusk) }
 .activity-cell[data-future] { visibility: hidden }
-.activity-legend { display: flex; justify-content: flex-end; align-items: center; gap: 4px; margin-top: 5px; color: var(--muted); font: 11px var(--mono) }
+.activity-legend { display: flex; justify-content: flex-start; align-items: center; gap: 4px; margin-top: 5px; color: var(--muted); font: 11px var(--mono) }
 .activity-legend .activity-cell { width: 9px }
 .profile-events-list { padding: 2px 18px; border: 1px solid var(--rule); border-radius: 24px; background: var(--raised) }
 .profile-events-list:empty { display: none }
@@ -929,8 +930,15 @@ function showConversation(job, agents) {
     if (line.quote) said.append(el("span", "quote", line.quote));
     if (line.code) said.append(codeOf(submitted));
     item.append(who, said);
+    if (line.role !== "referee") {
+      const face = avatar();
+      face.setAttribute("aria-hidden", "true");  // the name beside it already says who
+      item.prepend(face);
+    }
     return item;
   }, (item, event) => {
+    const face = item.querySelector(".avatar"), speaker = agents.find(one => one.id === event.agent);
+    if (face && speaker) paintAvatar(face, speaker.name, agentState(speaker));
     if (item.querySelector("details")) submitted++;
   });
   if (switched) setTimeout(() => log.setAttribute("aria-live", "polite"), 500);
