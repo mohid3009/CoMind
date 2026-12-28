@@ -269,7 +269,9 @@ class AppApi:
         else:  # not heard from: if the worker has said why, show that rather than wait for ever
             state = "problem" if self._said else "connecting"
 
-        problem = offline or worker.problem or (self._said if state == "problem" else None)
+        # A provider's error may repeat the key. The worker's brain holds it, so no other copy is kept.
+        problem = offline or without_key(worker.problem, worker.brain.key) or (
+            self._said if state == "problem" else None)
         if config["kind"] == "ollama" and (worker.problem or "").startswith("Could not reach the AI"):
             problem = offline or "Could not reach Ollama. Check that it is running on this computer"
 

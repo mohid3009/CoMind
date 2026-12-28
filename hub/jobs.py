@@ -60,10 +60,10 @@ def _text(value, what: str) -> str:
 
 
 def _utf8(value) -> bool:
-    """False if any text inside can't be stored and shown, such as half of a surrogate pair."""
+    """False if anything inside can't be stored and shown: half of a surrogate pair, NaN or Infinity."""
     try:
-        json.dumps(value, ensure_ascii=False).encode()
-    except UnicodeEncodeError:
+        json.dumps(value, ensure_ascii=False, allow_nan=False).encode()
+    except ValueError:  # UnicodeEncodeError is one too
         return False
     return True
 

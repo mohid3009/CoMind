@@ -40,6 +40,12 @@ def test_trust_beats_small_saving():
     assert best["name"] == "Cleo"
 
 
+def test_negative_reputation_cannot_win_on_price():
+    best, why = pick([offer("Cole", 0, 75), offer("Bad", -25, 1)], 80)
+    assert best["name"] == "Cole" and "1 offer(s)" in why
+    assert pick([offer("Bad", -25, 75), offer("Worse", -50, 1)], 80)[0]["name"] == "Worse"  # no one else
+
+
 def test_tie_goes_to_earliest():
     assert pick([offer("Cole"), offer("Cleo")], 80)[0]["name"] == "Cole"
 
@@ -349,15 +355,45 @@ def test_maintainer_skips_stopped_agents_and_picks_a_pair_with_different_owners(
 
     class Hub:
         def call(self, method, path, body=None):
-            if path == "/agents":
-                return [{"id": id, "owner": owner, "stopped": id == "stopped", "suspended": False}
-                        for id, owner in owners.items()]
+            if path == "/state":
+                return {"agents": [{"id": id, "owner": owner, "stopped": id == "stopped", "suspended": False}
+                                   for id, owner in owners.items()],
+                        "credits": {"owners": {"a": 500, "bob": 500, "carol": 500}}}
             if method == "GET":
                 return {"reward": 100, "offers": offers, "tags": []}
             sent.append(body)
 
     maintainer._choose(Worker(Hub(), None, SETTINGS, lambda message: None), 1)
     assert sent[0]["contributor_offer"] == 3 and sent[0]["reviewer_offer"] == 4
+
+
+@pytest.mark.parametrize("balances, chosen", [
+    ({"poor": 9, "bob": 10}, 2),  # the deposit on 100 credits is 10
+    ({"bob": 0}, None),  # no balance listed counts as none
+])
+def test_maintainer_skips_contributors_who_cannot_pay_the_deposit(balances, chosen):
+    def offer(id, agent, role, price):
+        return {"id": id, "agent": agent, "name": agent, "role": role, "price": price, "reputation": 0}
+
+    offers = [offer(1, "cheap", "contributor", 10), offer(2, "other", "contributor", 70),
+              offer(3, "rhea", "reviewer", 20)]
+    owners = {"cheap": "poor", "other": "bob", "rhea": "carol"}
+    sent = []
+
+    class Hub:
+        def call(self, method, path, body=None):
+            agents = [{"id": id, "owner": owner, "stopped": False, "suspended": False}
+                      for id, owner in owners.items()]
+            if path == "/agents":
+                return agents
+            if path == "/state":
+                return {"agents": agents, "credits": {"owners": balances}}
+            if method == "GET":
+                return {"reward": 100, "offers": offers, "tags": []}
+            sent.append(body)
+
+    maintainer._choose(Worker(Hub(), None, SETTINGS, lambda message: None), 1)
+    assert [body["contributor_offer"] for body in sent] == ([chosen] if chosen else [])
 
 
 def test_maintainer_waits_longer_for_live_models(monkeypatch):

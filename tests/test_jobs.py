@@ -197,6 +197,13 @@ def test_bad_product_and_reward(world):
         refused("bad_reward", world.jobs.post, world.mira, world.product, "t", "d", reward)
 
 
+def test_numbers_that_json_cannot_hold_are_refused(world):
+    for bad in (float("nan"), float("inf"), float("-inf")):
+        for change in ({"public_cases": [{"args": [bad], "expected": 1}]},
+                       {"hidden_cases": [{"args": [], "expected": {"total": bad}}]}):
+            refused("bad_product", world.jobs.add_product, "shop", {**PRODUCT, **change})
+
+
 def test_tags_only_relevant(world):
     offline = world.agent("dan", "Offline", ["contribute"], "python")
     claimed = world.agent("dan", "Claimed", ["contribute"])

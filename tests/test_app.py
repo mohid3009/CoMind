@@ -517,6 +517,15 @@ def test_messages_are_shown_without_the_key(parts):
     assert api.status()["activity"][-1]["text"] == "PROBLEM: the service said ***"
 
 
+def test_a_problem_is_shown_without_the_key(parts):
+    api = joined(parts)
+    api._worker.problem = f"The service refused {KEY}"
+    status = api.status()
+    assert status["problem"] == "The service refused ***" and KEY not in json.dumps(status)
+    assert api.disconnect() == {"ok": True}
+    assert api._worker is None and api._chosen is None and KEY not in json.dumps(api.status())
+
+
 def test_disconnect_deletes_the_key_even_if_settings_cannot_be_saved(parts, tmp_path):
     api = joined(parts)
     api._path = tmp_path  # a folder: writing the settings fails

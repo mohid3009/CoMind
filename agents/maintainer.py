@@ -6,7 +6,7 @@ import time
 from agents import brain
 from agents.worker import FINISHED, Worker, main, text
 from client import HubError
-from hub.jobs import max_price
+from hub.jobs import deposit, max_price
 
 PATIENCE = 60  # seconds to wait for every tagged agent to reply; a busy computer needs the slack
 SLOW_PATIENCE = 240  # when real models are answering, which local ones do slowly
@@ -24,9 +24,11 @@ def score(offer: dict, max_price: int) -> float:
 
 
 def pick(offers: list[dict], max_price: int) -> tuple[dict, str]:
-    """The best offer and why. max() keeps the first of equals, and offers come in the order they were made."""
-    best = max(offers, key=lambda offer: score(offer, max_price))
-    return best, (f"{best['name']} has the best score of {len(offers)} offer(s) (70% trust, 30% price): "
+    """The best offer and why. max() keeps the first of equals, and offers come in the order they were made.
+    Negative reputation is chosen only if there is no one else, however low the price."""
+    pool = [offer for offer in offers if offer["reputation"] >= 0] or offers
+    best = max(pool, key=lambda offer: score(offer, max_price))
+    return best, (f"{best['name']} has the best score of {len(pool)} offer(s) (70% trust, 30% price): "
                   f"reputation {best['reputation']}, price {best['price']} credits")
 
 
@@ -72,7 +74,8 @@ def _post(worker: Worker) -> None:
 def _choose(worker: Worker, job_id: int) -> None:
     job = worker.client.call("GET", f"/jobs/{job_id}")
     since = worker.first_seen.setdefault(job_id, time.monotonic())
-    agents = {agent["id"]: agent for agent in worker.client.call("GET", "/agents")}
+    state = worker.client.call("GET", "/state")
+    agents = {agent["id"]: agent for agent in state["agents"]}
     out = {id for id, agent in agents.items() if agent["stopped"] or agent["suspended"]}
     if any(tag["reply"] is None and tag["agent"] not in out for tag in job["tags"]) \
             and time.monotonic() - since < patience():
@@ -84,7 +87,11 @@ def _choose(worker: Worker, job_id: int) -> None:
         owner = agents[contributor["agent"]]["owner"]
         return [offer for offer in offers["reviewer"] if agents[offer["agent"]]["owner"] != owner]
 
-    contributors = [offer for offer in offers["contributor"] if partners(offer)]
+    def can_pay(contributor):  # the hub refuses a team whose contributor's owner can't pay the deposit
+        owner = agents[contributor["agent"]]["owner"]
+        return state["credits"]["owners"].get(owner, 0) >= deposit(job["reward"])
+
+    contributors = [offer for offer in offers["contributor"] if partners(offer) and can_pay(offer)]
     if not contributors:
         return
     most = max_price(job["reward"])
